@@ -291,6 +291,12 @@
   .richtext-editor > div,
   .richtext-editor > p { min-height: 1em; }
   .richtext-editor * { font-family: inherit; }
+  .richtext-editor,
+  .richtext-editor * {
+    white-space: pre-wrap !important;
+    word-break: break-word !important;
+    overflow-wrap: anywhere !important;
+  }
   .row {
     display: flex;
     gap: 8px;
@@ -400,14 +406,47 @@
   .main-text {
     white-space: pre-wrap;
     text-align: center;
+    width: 100%;
     max-width: 100%;
     margin-bottom: 20px;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+  }
+  .main-text * {
+    white-space: pre-wrap !important;
+    word-break: break-word !important;
+    overflow-wrap: anywhere !important;
+    max-width: 100% !important;
+  }
+  .main-text div,
+  .main-text p {
+    margin: 0;
+  }
+  .main-text span {
+    display: inline !important;
   }
   .sign-text {
     white-space: pre-wrap;
     text-align: center;
+    width: 100%;
     max-width: 100%;
     margin-top: 20px;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+  }
+  .fit-tip {
+    position: absolute;
+    left: 8px;
+    bottom: 8px;
+    z-index: 5;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, .62);
+    color: #ffd6e0;
+    font-size: 11px;
+    line-height: 1.5;
+    pointer-events: none;
+    display: none;
   }
   .hint {
     font-size: 11px;
@@ -721,7 +760,7 @@
     <div id="mainText" class="richtext-editor" contenteditable="true"
          oninput="onRichtextInput()" onmouseup="rtUpdateToolbarState()"
          onkeyup="rtUpdateToolbarState()" onclick="rtUpdateToolbarState()"
-         onkeydown="onEditorKeyDown(event)">我不满足于在同龄人的维度里竞争，我要通过提前预演失败和疯狂进化，跃迁到另一个更高维度的信息层级。</div>
+         onkeydown="onEditorKeyDown(event)" onpaste="onEditorPaste(event)">我不满足于在同龄人的维度里竞争，我要通过提前预演失败和疯狂进化，跃迁到另一个更高维度的信息层级。</div>
 
     <div class="row" style="margin-top:14px;">
       <label>默认字号</label>
@@ -829,6 +868,7 @@
         <div class="sign-text" id="signTextEl"></div>
       </div>
     </div>
+    <div class="fit-tip" id="fitTip"></div>
   </div>
 </div>
 
@@ -1068,6 +1108,130 @@
     return cleaned;
   }
 
+  // ===== 富文本 HTML 清洗 =====
+  // 只保留文字内容和少量行内样式；粘贴带来的 white-space:nowrap / 固定宽度 / 定位等样式全部丢掉
+  function sanitizeRichHtml(html) {
+    if (!html) return '';
+    const src = document.createElement('div');
+    src.innerHTML = html;
+    const out = document.createElement('div');
+    const BLOCK_TAGS = new Set(['DIV', 'P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'LI', 'UL', 'OL', 'BLOCKQUOTE', 'SECTION', 'ARTICLE', 'HEADER', 'FOOTER', 'PRE', 'TABLE', 'TR', 'TD', 'TH']);
+    const INLINE_STYLE_PROPS = ['color', 'font-size', 'font-weight', 'font-style', 'text-decoration', 'text-decoration-line', 'letter-spacing'];
+
+    function filteredInlineStyle(el) {
+      const parts = [];
+      for (const prop of INLINE_STYLE_PROPS) {
+        const val = el.style.getPropertyValue(prop);
+        if (val) parts.push(`${prop}: ${val}`);
+      }
+      if (el.tagName === 'FONT') {
+        const color = el.getAttribute('color');
+        if (color) parts.push('color: ' + color);
+        const sizeMap = { 1: '12px', 2: '16px', 3: '20px', 4: '24px', 5: '32px', 6: '40px', 7: '56px' };
+        const sz = sizeMap[parseInt(el.getAttribute('size'), 10)];
+        if (sz) parts.push('font-size: ' + sz);
+      }
+      return parts.join('; ');
+    }
+
+    function makeInline(el) {
+      const tag = el.tagName;
+      if (tag === 'BR') return document.createElement('br');
+      let dst;
+      if (tag === 'B' || tag === 'STRONG') dst = document.createElement('strong');
+      else if (tag === 'I' || tag === 'EM') dst = document.createElement('em');
+      else if (tag === 'U') dst = document.createElement('u');
+      else dst = document.createElement('span');
+      const style = filteredInlineStyle(el);
+      if (style) dst.setAttribute('style', style);
+      return dst;
+    }
+
+    function appendInlineChildren(node, dst) {
+      for (const child of [...node.childNodes]) {
+        if (child.nodeType === 3) {
+          const text = child.nodeValue.replace(/\u00a0/g, ' ');
+          const parts = text.split(/\r\n?|\n/);
+          parts.forEach((part, i) => {
+            if (i > 0) dst.appendChild(document.createElement('br'));
+            if (part) dst.appendChild(document.createTextNode(part));
+          });
+        } else if (child.nodeType === 1) {
+          const tag = child.tagName;
+          if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'META' || tag === 'LINK') continue;
+          if (tag === 'BR') { dst.appendChild(document.createElement('br')); continue; }
+          if (BLOCK_TAGS.has(tag)) {
+            if (dst.childNodes.length > 0 && dst.lastChild.nodeName !== 'BR') dst.appendChild(document.createElement('br'));
+            const inner = makeInline(child);
+            appendInlineChildren(child, inner);
+            if (inner.childNodes.length) dst.appendChild(inner);
+            else dst.appendChild(document.createElement('br'));
+          } else {
+            const inline = makeInline(child);
+            appendInlineChildren(child, inline);
+            if (inline.childNodes.length) dst.appendChild(inline);
+          }
+        }
+      }
+    }
+
+    function appendTop(node) {
+      if (node.nodeType === 3) {
+        const text = node.nodeValue.replace(/\u00a0/g, ' ');
+        const parts = text.split(/\r\n?|\n/);
+        parts.forEach((part, i) => {
+          if (i > 0) out.appendChild(document.createElement('br'));
+          if (part) out.appendChild(document.createTextNode(part));
+        });
+        return;
+      }
+      if (node.nodeType !== 1) return;
+      const tag = node.tagName;
+      if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'META' || tag === 'LINK') return;
+      if (tag === 'BR') { out.appendChild(document.createElement('br')); return; }
+      if (BLOCK_TAGS.has(tag)) {
+        const div = document.createElement('div');
+        const align = (node.style.textAlign || node.getAttribute('align') || '').toLowerCase();
+        if (['left', 'center', 'right'].includes(align)) div.style.textAlign = align;
+        const blockStyle = filteredInlineStyle(node);
+        if (blockStyle) {
+          const span = document.createElement('span');
+          span.setAttribute('style', blockStyle);
+          appendInlineChildren(node, span);
+          if (span.childNodes.length) div.appendChild(span);
+        } else {
+          appendInlineChildren(node, div);
+        }
+        if (!div.childNodes.length) div.appendChild(document.createElement('br'));
+        out.appendChild(div);
+      } else {
+        const inline = makeInline(node);
+        appendInlineChildren(node, inline);
+        if (inline.childNodes.length) out.appendChild(inline);
+      }
+    }
+
+    for (const child of [...src.childNodes]) appendTop(child);
+    return out.innerHTML;
+  }
+
+  function onEditorPaste(e) {
+    const cd = e.clipboardData;
+    if (!cd) return;
+    e.preventDefault();
+    const html = cd.getData('text/html');
+    const text = cd.getData('text/plain');
+    let clean = html ? sanitizeRichHtml(html) : '';
+    const plainCheck = clean.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim();
+    if ((!clean || (!plainCheck && text && text.trim())) && text) {
+      clean = text.replace(/\r\n?/g, '\n').split('\n').map(line => escapeHtml(line)).join('<br>');
+    }
+    if (!clean) return;
+    document.execCommand('styleWithCSS', false, true);
+    document.execCommand('insertHTML', false, clean);
+    onRichtextInput();
+  }
+
   // ========== 编辑器 <-> 卡片数据同步 ==========
   const fieldIds = [
     'mainText', 'mainSize', 'mainLine', 'mainLetter', 'mainColor',
@@ -1088,7 +1252,7 @@
         if (content.trim() === '') {
           el.innerHTML = '';
         } else if (content.indexOf('<') >= 0) {
-          el.innerHTML = content;
+          el.innerHTML = sanitizeRichHtml(content);
         } else {
           el.textContent = content;
         }
@@ -1106,23 +1270,12 @@
     const c = getActive();
     if (!c) return;
     const ed = document.getElementById('mainText');
-    // 把 contenteditable 自动插入的 <div>/<p> 块级结构转换为 <br> 换行
-    // 这样 Canvas 解析时只需用 \n 切分即可
     let html = ed.innerHTML;
-    // 浏览器会插入 <div>...</div> 表示段落
-    html = html.replace(/<div>/gi, '\n').replace(/<\/div>/gi, '');
-    html = html.replace(/<p>/gi, '\n').replace(/<\/p>/gi, '');
-    // 同样把 <br> 转为 \n
-    html = html.replace(/<br\s*\/?>/gi, '\n');
-    // 清理只剩空白换行符的内容
     const tmp = document.createElement('div');
     tmp.innerHTML = html;
     if ((tmp.textContent || '').trim() === '') {
-      ed.innerHTML = '';
+      if (ed.innerHTML !== '') ed.innerHTML = '';
       html = '';
-    } else if (html.indexOf('\n') >= 0) {
-      // 重新写入用 <br> 表示换行，避免再次产生 div
-      ed.innerHTML = html.replace(/\n/g, '<br>');
     }
     c.mainText = html;
     saveCards();
@@ -1235,7 +1388,17 @@
         if (container && container.nodeType === 1) {
           const cs = window.getComputedStyle(container);
           const fs = cs.fontSize;
-          if (fs) document.getElementById('rtSize').value = parseInt(fs) || 32;
+          const sizeSel = document.getElementById('rtSize');
+          if (fs && sizeSel) {
+            const px = parseInt(fs) || 32;
+            if (![...sizeSel.options].some(o => Number(o.value) === px)) {
+              const opt = document.createElement('option');
+              opt.value = px;
+              opt.textContent = px;
+              sizeSel.appendChild(opt);
+            }
+            sizeSel.value = px;
+          }
           const c = cs.color;
           if (c && c.indexOf('rgb') >= 0) {
             const m = c.match(/rgb\((\d+),\s*(\d+),\s*(\d+)\)/);
@@ -1338,6 +1501,7 @@
     const content = document.getElementById('stageContent');
     const mainEl = document.getElementById('mainTextEl');
     const signEl = document.getElementById('signTextEl');
+    const fitTip = document.getElementById('fitTip');
 
     stage.style.background = c.useGradient
       ? `linear-gradient(to bottom, ${c.bgColor}, ${c.bgColor2})`
@@ -1352,22 +1516,30 @@
     // 如果 content 看起来不是 HTML，则转义后放入纯文本容器
     const raw = c.mainText || '';
     if (raw.indexOf('<') >= 0) {
-      mainEl.innerHTML = raw;
+      mainEl.innerHTML = sanitizeRichHtml(raw);
     } else {
       mainEl.textContent = raw;
     }
-    mainEl.style.fontSize = c.mainSize + 'px';
-    mainEl.style.lineHeight = c.mainLine;
-    mainEl.style.letterSpacing = c.mainLetter + 'px';
-    mainEl.style.color = c.mainColor;
-    mainEl.style.textAlign = c.mainAlign;
-    mainEl.style.fontWeight = c.mainWeight;
-    // 给内部 span 也补上默认 lineHeight（否则子元素可能被浏览器默认值覆盖）
-    [...mainEl.querySelectorAll('span, b, strong, i, em, u')].forEach(node => {
-      if (!node.style.lineHeight) node.style.lineHeight = c.mainLine;
+
+    const baseMainSize = Number(c.mainSize) || 32;
+    const baseLine = parseFloat(c.mainLine) || 1.6;
+    const baseLetter = Number(c.mainLetter) || 0;
+    const nodes = [...mainEl.querySelectorAll('*')];
+    nodes.forEach(node => {
+      const fs = parseFloat(node.style.fontSize);
+      if (!isNaN(fs) && fs > 0) node.dataset.baseFs = String(fs);
+      const ls = parseFloat(node.style.letterSpacing);
+      if (!isNaN(ls)) node.dataset.baseLs = String(ls);
+      node.style.lineHeight = baseLine;
     });
 
+    mainEl.style.textAlign = c.mainAlign || 'center';
+    mainEl.style.fontWeight = c.mainWeight || '400';
+    mainEl.style.color = c.mainColor || '#fff';
+    mainEl.style.lineHeight = baseLine;
+
     const signText = (c.signText || '').trim();
+    let signBlock = 0;
     if (signText) {
       signEl.textContent = signText;
       signEl.style.display = 'block';
@@ -1377,22 +1549,60 @@
       signEl.style.marginTop = c.signGap + 'px';
       signEl.style.fontWeight = '400';
       signEl.style.lineHeight = '1.5';
+      signBlock = signEl.offsetHeight + (Number(c.signGap) || 0);
     } else {
       signEl.textContent = '';
       signEl.style.display = 'none';
+      signEl.style.marginTop = '0px';
+    }
+
+    // 长文自动缩放：保证主文字 + 签名不超出卡片安全区
+    function applyMainScale(s) {
+      mainEl.style.fontSize = (baseMainSize * s) + 'px';
+      mainEl.style.letterSpacing = (baseLetter * s) + 'px';
+      nodes.forEach(node => {
+        if (node.dataset.baseFs) node.style.fontSize = (parseFloat(node.dataset.baseFs) * s) + 'px';
+        if (node.dataset.baseLs) node.style.letterSpacing = (parseFloat(node.dataset.baseLs) * s) + 'px';
+      });
+    }
+    const contentCS = getComputedStyle(content);
+    const availH = content.clientHeight - parseFloat(contentCS.paddingTop) - parseFloat(contentCS.paddingBottom);
+    const totalBlockH = () => mainEl.getBoundingClientRect().height + 20 + signBlock;
+
+    let fitScale = 1;
+    applyMainScale(1);
+    if (availH > 0 && totalBlockH() > availH + 0.5) {
+      let lo = 0.3, hi = 1;
+      for (let i = 0; i < 10; i++) {
+        const mid = (lo + hi) / 2;
+        applyMainScale(mid);
+        if (totalBlockH() <= availH + 0.5) lo = mid;
+        else hi = mid;
+      }
+      fitScale = lo;
+      applyMainScale(fitScale);
+    }
+    mainEl.dataset.fitScale = fitScale.toFixed(3);
+    mainEl.title = fitScale < 0.995 ? `长文已自动缩放至 ${Math.round(fitScale * 100)}% 以适配卡片` : '';
+    if (fitTip) {
+      if (fitScale < 0.995) {
+        fitTip.textContent = `已自动缩放至 ${Math.round(fitScale * 100)}%`;
+        fitTip.style.display = 'block';
+      } else {
+        fitTip.style.display = 'none';
+      }
     }
   }
 
   // ========== Canvas 导出（富文本支持） ==========
   // 把富文本 HTML 解析成 { lines: [{ segments: [{text,fontSize,color,bold,italic,underline}], align }] }
-  function parseRichText(html, m) {
+  function parseRichText(html, m, defaultAlign = 'center') {
     if (!html || html.trim() === '') return { lines: [] };
     const div = document.createElement('div');
     div.innerHTML = html;
 
     const result = { lines: [] };
     let currentLine = { segments: [], align: 'default', isBlock: false };
-    const defaultAlign = 'center';
 
     // 挨个节点遍历
     function walk(node, inheritedStyle) {
@@ -1455,7 +1665,15 @@
 
         // BR 标签 = 换行
         if (tag === 'br') {
-          flushLine();
+          if (currentLine.segments.length > 0) {
+            flushLine();
+          } else if (!currentLine.isBlock) {
+            // 连续 <br> 或行首 <br> 代表空行
+            result.lines.push({
+              segments: [{ text: '', fontSize: null, color: null, bold: false, italic: false, underline: false }],
+              align: defaultAlign
+            });
+          }
           return;
         }
 
@@ -1514,113 +1732,119 @@
     ctx.fillRect(0, 0, W, H);
 
     const m = 3 * scale;
-    const defaultSize = Number(card.mainSize) * m;
-    const defaultLineH = defaultSize * parseFloat(card.mainLine);
-    const mainLetter = parseFloat(card.mainLetter) * m;
     const defaultColor = card.mainColor;
     const isBoldDefault = Number(card.mainWeight) >= 600;
 
-    const padding = W * 0.12;
+    const padding = W * 0.10;
     const maxWidth = W - padding * 2;
 
-    // 解析富文本
-    const parsed = parseRichText(card.mainText || '', m);
-    let lines = parsed.lines;
-
-    if (lines.length === 0) lines = [{ segments: [{ text: '', fontSize: null, color: null, bold: false, italic: false, underline: false }], align: card.mainAlign }];
-
-    // 先把每个逻辑行做自动换行（按最大宽度逐段检测）
-    const wrappedLines = [];
-    for (const l of lines) {
-      if (l.segments.length === 0) {
-        wrappedLines.push(l);
-        continue;
-      }
-      // 把 segments 拼成连续的字符流，按字符逐个检测换行
-      const chars = [];
-      for (const seg of l.segments) {
-        for (const ch of seg.text) {
-          chars.push({
-            char: ch,
-            fontSize: (seg.fontSize || 0) * m || defaultSize,
-            color: seg.color || defaultColor,
-            bold: seg.bold || isBoldDefault,
-            italic: seg.italic || false,
-            underline: seg.underline || false
-          });
-        }
-        // 每个 segment 结束时插入一个 "segBoundary" 标记
-        chars.push(null); // segment boundary marker
-      }
-
-      let curChars = [];
-      function groupCharsToSegments(arr) {
-        // 连续相同样式合并为一个 segment
-        const result = [];
-        for (let i = 0; i < arr.length; i++) {
-          const ch = arr[i];
-          if (result.length === 0) {
-            result.push({ text: ch.char, fontSize: ch.fontSize, color: ch.color, bold: ch.bold, italic: ch.italic, underline: ch.underline });
-          } else {
-            const last = result[result.length - 1];
-            if (last.fontSize === ch.fontSize && last.color === ch.color && last.bold === ch.bold && last.italic === ch.italic && last.underline === ch.underline) {
-              last.text += ch.char;
-            } else {
-              result.push({ text: ch.char, fontSize: ch.fontSize, color: ch.color, bold: ch.bold, italic: ch.italic, underline: ch.underline });
-            }
-          }
-        }
-        return result;
-      }
-
-      function measureWidth(segments) {
-        let total = 0;
-        const count = segments.reduce((s, seg) => s + seg.text.length, 0);
-        for (const seg of segments) {
-          const weight = seg.bold ? 'bold' : 'normal';
-          const fs = seg.fontSize;
-          ctx.font = `${seg.italic ? 'italic' : 'normal'} ${weight} ${fs}px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif`;
-          total += ctx.measureText(seg.text).width;
-        }
-        if (count > 0) total += (count - 1) * mainLetter;
-        return total;
-      }
-
-      let i = 0;
-      while (i < chars.length) {
-        const ch = chars[i];
-        if (ch === null) {
-          i++;
-          continue; // 跳过 segment 边界
-        }
-        // 尝试往当前行追加
-        const testChars = [...curChars, ch];
-        const testSegs = groupCharsToSegments(testChars);
-        if (measureWidth(testSegs) > maxWidth && curChars.length > 0) {
-          // 换行
-          wrappedLines.push({ segments: groupCharsToSegments(curChars), align: l.align });
-          curChars = [ch];
-        } else {
-          curChars.push(ch);
-        }
-        i++;
-      }
-      if (curChars.length > 0) {
-        wrappedLines.push({ segments: groupCharsToSegments(curChars), align: l.align });
-      }
+    // 解析富文本（默认对齐跟随卡片设置）
+    const parsed = parseRichText(card.mainText || '', m, card.mainAlign || 'center');
+    let baseLines = parsed.lines;
+    if (baseLines.length === 0) {
+      baseLines = [{ segments: [{ text: '', fontSize: null, color: null, bold: false, italic: false, underline: false }], align: card.mainAlign || 'center' }];
     }
 
-    // 计算总高度
-    let totalTextH = 0;
-    const lineHeights = [];
-    for (const l of wrappedLines) {
-      let maxSize = defaultSize;
-      for (const seg of l.segments) {
-        if (seg.fontSize > maxSize) maxSize = seg.fontSize;
+    const baseMainSize = Number(card.mainSize) || 32;
+    const baseMainLetter = parseFloat(card.mainLetter) || 0;
+    const lineRatio = parseFloat(card.mainLine) || 1.6;
+
+    // 按缩放比例做换行与高度计算（与预览共用同一套安全区规则）
+    function computeCardLayout(fit) {
+      const defaultSize = baseMainSize * m * fit;
+      const mainLetter = baseMainLetter * m * fit;
+      const wrappedLines = [];
+      for (const l of baseLines) {
+        if (l.segments.length === 0) {
+          wrappedLines.push(l);
+          continue;
+        }
+        const lineStartCount = wrappedLines.length;
+        const chars = [];
+        for (const seg of l.segments) {
+          for (const ch of seg.text) {
+            chars.push({
+              char: ch,
+              fontSize: (seg.fontSize || 0) * m * fit || defaultSize,
+              color: seg.color || defaultColor,
+              bold: seg.bold || isBoldDefault,
+              italic: seg.italic || false,
+              underline: seg.underline || false
+            });
+          }
+          chars.push(null);
+        }
+        let curChars = [];
+        function groupCharsToSegments(arr) {
+          const result = [];
+          for (let i = 0; i < arr.length; i++) {
+            const ch = arr[i];
+            if (result.length === 0) {
+              result.push({ text: ch.char, fontSize: ch.fontSize, color: ch.color, bold: ch.bold, italic: ch.italic, underline: ch.underline });
+            } else {
+              const last = result[result.length - 1];
+              if (last.fontSize === ch.fontSize && last.color === ch.color && last.bold === ch.bold && last.italic === ch.italic && last.underline === ch.underline) {
+                last.text += ch.char;
+              } else {
+                result.push({ text: ch.char, fontSize: ch.fontSize, color: ch.color, bold: ch.bold, italic: ch.italic, underline: ch.underline });
+              }
+            }
+          }
+          return result;
+        }
+        function measureWidth(segments) {
+          let total = 0;
+          const count = segments.reduce((s, seg) => s + seg.text.length, 0);
+          for (const seg of segments) {
+            const weight = seg.bold ? 'bold' : 'normal';
+            const fs = seg.fontSize;
+            ctx.font = `${seg.italic ? 'italic' : 'normal'} ${weight} ${fs}px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif`;
+            total += ctx.measureText(seg.text).width;
+          }
+          if (count > 0) total += (count - 1) * mainLetter;
+          return total;
+        }
+        let i = 0;
+        while (i < chars.length) {
+          const ch = chars[i];
+          if (ch === null) {
+            i++;
+            continue;
+          }
+          const testChars = [...curChars, ch];
+          const testSegs = groupCharsToSegments(testChars);
+          if (measureWidth(testSegs) > maxWidth && curChars.length > 0) {
+            wrappedLines.push({ segments: groupCharsToSegments(curChars), align: l.align });
+            curChars = [ch];
+          } else {
+            curChars.push(ch);
+          }
+          i++;
+        }
+        if (curChars.length > 0) {
+          wrappedLines.push({ segments: groupCharsToSegments(curChars), align: l.align });
+        }
+        if (wrappedLines.length === lineStartCount) {
+          // 空行（连续 <br> 产生的空段落）也要保留占位
+          wrappedLines.push({
+            segments: [{ text: '', fontSize: null, color: null, bold: false, italic: false, underline: false }],
+            align: l.align
+          });
+        }
       }
-      const lh = maxSize * parseFloat(card.mainLine);
-      lineHeights.push(lh);
-      totalTextH += lh;
+
+      const lineHeights = [];
+      let totalTextH = 0;
+      for (const l of wrappedLines) {
+        let maxSize = defaultSize;
+        for (const seg of l.segments) {
+          if (seg.fontSize > maxSize) maxSize = seg.fontSize;
+        }
+        const lh = maxSize * lineRatio;
+        lineHeights.push(lh);
+        totalTextH += lh;
+      }
+      return { wrappedLines, lineHeights, totalTextH, defaultSize, mainLetter };
     }
 
     const signText = (card.signText || '').trim();
@@ -1629,7 +1853,23 @@
     let signBlock = 0;
     if (signText) signBlock = signSize * 1.5 + signGap;
 
-    const totalH = totalTextH + signBlock;
+    // 长文自动缩放：保证主文字 + 签名不超出安全区（与预览一致）
+    const safeY = W * 0.10;
+    const availH = H - safeY * 2 - signBlock - 20 * m;
+    let layout = computeCardLayout(1);
+    if (layout.totalTextH > availH + 0.5) {
+      let lo = 0.3, hi = 1;
+      for (let k = 0; k < 10; k++) {
+        const mid = (lo + hi) / 2;
+        const lay = computeCardLayout(mid);
+        if (lay.totalTextH <= availH + 0.5) lo = mid;
+        else hi = mid;
+      }
+      layout = computeCardLayout(lo);
+    }
+
+    const { wrappedLines, lineHeights, totalTextH, defaultSize, mainLetter } = layout;
+    const totalH = totalTextH + 20 * m + signBlock;
     const yPos = Number(card.mainY) / 100;
     let curY = H * yPos - totalH / 2;
 
@@ -1694,7 +1934,7 @@
     }
 
     if (signText) {
-      const signY = curY + signGap + signSize * 0.75;
+      const signY = curY + 20 * m + signGap + signSize * 0.75;
       ctx.font = `400 ${signSize}px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif`;
       ctx.fillStyle = card.signColor;
       const signAlign = card.signAlign || 'center';

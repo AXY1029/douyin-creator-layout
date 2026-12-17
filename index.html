@@ -577,8 +577,10 @@
     width: 408px;
     max-height: 100%;
     overflow-y: auto;
-    background: #fff;
-    color: #161823;
+    background: #000;
+    color: #e8e8e8;
+    color-scheme: dark;
+    border: 1px solid #2a2a2a;
     border-radius: 10px;
     padding: 26px 24px 60px;
     box-shadow: 0 10px 40px rgba(0, 0, 0, .55);
@@ -586,57 +588,57 @@
   }
   .paper-kicker {
     font-size: 11px;
-    color: #999;
+    color: #777;
     margin-bottom: 16px;
     padding-bottom: 10px;
-    border-bottom: 1px dashed #e5e5e5;
+    border-bottom: 1px dashed #2a2a2a;
     letter-spacing: .3px;
   }
   .paper-title {
     font-size: 22px;
     line-height: 1.4;
     font-weight: 600;
-    color: #161823;
+    color: #f5f5f5;
     margin: 0 0 8px;
     word-break: break-word;
   }
-  .paper-title.placeholder { color: #bbb; font-weight: 500; }
+  .paper-title.placeholder { color: #555; font-weight: 500; }
   .paper-summary {
     font-size: 13px;
     line-height: 1.6;
-    color: rgba(22, 24, 35, .55);
+    color: rgba(255, 255, 255, .55);
     margin-bottom: 18px;
     padding-bottom: 14px;
-    border-bottom: 1px solid rgba(22, 24, 35, .08);
+    border-bottom: 1px solid rgba(255, 255, 255, .1);
     word-break: break-word;
   }
   .paper-body {
     font-size: 16px;
     line-height: 26px;
-    color: #161823;
+    color: #e8e8e8;
     word-break: break-word;
   }
-  .paper-body:empty::before { content: "正文预览会显示在这里"; color: #bbb; }
+  .paper-body:empty::before { content: "正文预览会显示在这里"; color: #555; }
   .paper-body p { margin: 0 0 16px; min-height: 26px; }
   .paper-body h1 {
     font-size: 19px;
     line-height: 1.5;
     font-weight: 500;
-    color: rgba(0, 0, 0, .85);
+    color: rgba(255, 255, 255, .92);
     margin: 0 0 12px;
   }
   .paper-body h2 {
     font-size: 18px;
     line-height: 1.5;
     font-weight: 500;
-    color: rgba(0, 0, 0, .85);
+    color: rgba(255, 255, 255, .92);
     margin: 12px 0;
   }
   .paper-body h3 {
     font-size: 17px;
     line-height: 1.5;
     font-weight: 500;
-    color: rgba(0, 0, 0, .85);
+    color: rgba(255, 255, 255, .92);
     margin: 12px 0;
   }
   .paper-body strong { font-weight: 600; }
@@ -644,8 +646,8 @@
   .paper-body blockquote {
     margin: 16px 0;
     padding: 0 0 0 8px;
-    border-left: 1px solid rgba(22, 24, 35, .6);
-    color: rgba(22, 24, 35, .6);
+    border-left: 1px solid rgba(255, 255, 255, .55);
+    color: rgba(255, 255, 255, .6);
   }
   .paper-body blockquote p { margin: 0; font-size: 16px; line-height: 26px; }
   .paper-body ul, .paper-body ol { margin: 16px 0; padding-left: 22px; }

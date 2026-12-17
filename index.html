@@ -1,0 +1,2515 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>抖音创作者排版台 · 图文卡片 &amp; 长文排版</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
+                 "Microsoft YaHei", sans-serif;
+    background: #1a1a1a;
+    color: #fff;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* 顶部模式切换 */
+  .topbar {
+    height: 52px;
+    flex-shrink: 0;
+    background: #111;
+    border-bottom: 1px solid #333;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 0 18px;
+  }
+  .topbar .brand {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: .5px;
+    white-space: nowrap;
+  }
+  .mode-tabs { display: flex; gap: 8px; }
+  .mode-tab {
+    background: #222;
+    color: #bbb;
+    border: 1px solid #3a3a3a;
+    border-radius: 8px;
+    padding: 6px 14px;
+    font-size: 13px;
+    cursor: pointer;
+    font-family: inherit;
+    white-space: nowrap;
+  }
+  .mode-tab:hover { color: #fff; border-color: #555; }
+  .mode-tab.active { background: #ff3366; color: #fff; border-color: #ff3366; font-weight: 600; }
+  .mode-tab span { font-size: 11px; opacity: .75; margin-left: 4px; }
+  .topbar .topbar-note { margin-left: auto; font-size: 12px; color: #777; white-space: nowrap; }
+
+  .mode-panel { display: none; flex: 1; min-height: 0; overflow: hidden; }
+  .mode-panel.active { display: flex; }
+
+  /* 左侧：卡片列表 */
+  .list-panel {
+    width: 240px;
+    background: #222;
+    padding: 16px;
+    border-right: 1px solid #333;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    height: 100%;
+    overflow-y: auto;
+    order: 1;
+  }
+  .list-panel h2 {
+    font-size: 14px;
+    color: #fff;
+    margin-bottom: 4px;
+    font-weight: 600;
+  }
+  .card-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .card-thumb {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 9 / 16;
+    background: #000;
+    border: 2px solid #444;
+    border-radius: 6px;
+    cursor: pointer;
+    overflow: hidden;
+    transition: border-color 0.15s;
+  }
+  .card-thumb.active {
+    border-color: #ff3366;
+    box-shadow: 0 0 0 2px rgba(255, 51, 102, 0.3);
+  }
+  .card-thumb .thumb-text {
+    position: absolute;
+    inset: 30px 32px 8px 8px;
+    font-size: 7px;
+    color: #fff;
+    line-height: 1.4;
+    word-break: break-word;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    padding: 0 4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .card-thumb .thumb-text * {
+    font-size: inherit !important;
+    line-height: inherit !important;
+    color: inherit !important;
+  }
+  .card-thumb .thumb-sign {
+    margin-top: 6px;
+    font-size: 7px;
+    color: #bbb;
+  }
+  .card-thumb .thumb-del {
+    position: absolute;
+    top: 4px; right: 4px;
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: rgba(255, 51, 102, 0.9);
+    color: #fff;
+    border: none;
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    z-index: 2;
+  }
+  .card-thumb .thumb-del:hover { background: #ff3366; }
+  .card-thumb .thumb-num {
+    position: absolute;
+    top: 4px; left: 4px;
+    background: rgba(0,0,0,0.7);
+    color: #fff;
+    font-size: 11px;
+    padding: 2px 6px;
+    border-radius: 3px;
+    z-index: 2;
+  }
+  .card-thumb .thumb-up,
+  .card-thumb .thumb-down,
+  .card-thumb .thumb-dup {
+    position: absolute;
+    right: 4px;
+    width: 22px; height: 22px;
+    border-radius: 4px;
+    background: rgba(0,0,0,0.6);
+    color: #fff;
+    border: none;
+    font-size: 12px;
+    line-height: 1;
+    cursor: pointer;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .card-thumb .thumb-up { top: 30px; }
+  .card-thumb .thumb-down { top: 56px; }
+  .card-thumb .thumb-dup { top: 82px; background: rgba(74,144,226,0.9); }
+  .card-thumb .thumb-up:hover,
+  .card-thumb .thumb-down:hover { background: rgba(0,0,0,0.85); }
+  .card-thumb .thumb-dup:hover { background: rgba(74,144,226,1); }
+  .add-btn {
+    width: 100%;
+    padding: 10px;
+    background: #ff3366;
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .add-btn:hover { background: #e62958; }
+  .empty-note {
+    font-size: 12px;
+    color: #888;
+    text-align: center;
+    padding: 20px 10px;
+  }
+
+  /* 右侧：编辑面板 */
+  .sidebar {
+    width: 380px;
+    background: #2a2a2a;
+    padding: 20px;
+    overflow-y: auto;
+    border-left: 1px solid #333;
+    height: 100%;
+    order: 3;
+  }
+  h1 {
+    font-size: 16px;
+    margin-bottom: 14px;
+    color: #fff;
+  }
+  .group {
+    margin-bottom: 16px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid #333;
+  }
+  .group:last-child { border-bottom: none; }
+  label {
+    display: block;
+    font-size: 12px;
+    color: #bbb;
+    margin-bottom: 6px;
+  }
+  textarea, input[type="text"], select, input[type="number"] {
+    width: 100%;
+    padding: 8px 10px;
+    background: #1a1a1a;
+    border: 1px solid #444;
+    border-radius: 6px;
+    color: #fff;
+    font-size: 13px;
+    font-family: inherit;
+  }
+  /* 富文本编辑器 */
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
+    padding: 6px;
+    background: #1a1a1a;
+    border: 1px solid #444;
+    border-radius: 6px;
+  }
+  .tool-btn {
+    padding: 4px 10px;
+    background: #2a2a2a;
+    color: #fff;
+    border: 1px solid #555;
+    border-radius: 4px;
+    font-size: 12px;
+    cursor: pointer;
+    font-family: inherit;
+    min-width: 32px;
+  }
+  .tool-btn:hover { background: #3a3a3a; }
+  .tool-btn.active { background: #ff3366; border-color: #ff3366; }
+  .tool-input {
+    width: auto;
+    padding: 4px 6px;
+    background: #111;
+    color: #fff;
+    border: 1px solid #555;
+    border-radius: 4px;
+    font-size: 12px;
+    font-family: inherit;
+  }
+  .tool-sep {
+    width: 1px;
+    background: #444;
+    margin: 2px 2px;
+  }
+  .tool-color {
+    width: 28px;
+    height: 26px;
+    padding: 0;
+    border: 1px solid #555;
+  }
+  .richtext-editor {
+    width: 100%;
+    min-height: 220px;
+    max-height: 340px;
+    overflow-y: auto;
+    background: #1a1a1a;
+    border: 1px solid #444;
+    border-radius: 6px;
+    padding: 12px 14px;
+    color: #fff;
+    font-size: 16px;
+    line-height: 1.8;
+    font-family: inherit;
+    outline: none;
+    word-break: break-word;
+    white-space: pre-wrap;
+  }
+  .richtext-editor:focus { border-color: #ff3366; }
+  .richtext-editor > div,
+  .richtext-editor > p { min-height: 1em; }
+  .richtext-editor * { font-family: inherit; }
+  .row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .row label {
+    margin-bottom: 0;
+    min-width: 60px;
+    font-size: 12px;
+    color: #aaa;
+    flex-shrink: 0;
+  }
+  input[type="range"] { flex: 1; min-width: 0; }
+  input[type="color"] {
+    width: 40px;
+    height: 32px;
+    padding: 2px;
+    border: 1px solid #444;
+    border-radius: 6px;
+    background: #1a1a1a;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .value {
+    min-width: 36px;
+    text-align: right;
+    color: #888;
+    font-size: 11px;
+    flex-shrink: 0;
+  }
+  .btn {
+    width: 100%;
+    padding: 10px;
+    background: #ff3366;
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    margin-top: 6px;
+    transition: background 0.2s;
+  }
+  .btn:hover { background: #e62958; }
+  .btn.secondary {
+    background: #444;
+    margin-top: 8px;
+  }
+  .btn.secondary:hover { background: #555; }
+  .btn.danger {
+    background: #552222;
+  }
+  .btn.danger:hover { background: #662a2a; }
+
+  .title-small {
+    font-size: 13px;
+    color: #fff;
+    margin-bottom: 8px;
+    font-weight: 600;
+  }
+  .checkbox-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+  .checkbox-row input { width: auto; }
+  .checkbox-row label { margin-bottom: 0; font-size: 12px; color: #ccc; cursor: pointer; }
+
+  /* 中间：预览 */
+  .preview {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: #0a0a0a;
+    overflow: auto;
+    order: 2;
+  }
+  .canvas-wrap {
+    position: relative;
+    width: 360px;
+    aspect-ratio: 9 / 16;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.8);
+    overflow: hidden;
+    background: #000;
+  }
+  .stage {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+  }
+  .stage-content {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 10%;
+    word-break: break-word;
+  }
+  .main-text {
+    white-space: pre-wrap;
+    text-align: center;
+    max-width: 100%;
+    margin-bottom: 20px;
+  }
+  .sign-text {
+    white-space: pre-wrap;
+    text-align: center;
+    max-width: 100%;
+    margin-top: 20px;
+  }
+  .hint {
+    font-size: 11px;
+    color: #666;
+    margin-top: 6px;
+    line-height: 1.5;
+  }
+
+  /* ============ 长文排版模式 ============ */
+  .mode-panel .preview { height: 100%; min-height: 0; }
+
+  /* 左侧长文列表 */
+  .article-list { display: flex; flex-direction: column; gap: 8px; }
+  .article-item {
+    position: relative;
+    padding: 10px 10px;
+    background: #1a1a1a;
+    border: 1px solid #383838;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: border-color .15s;
+  }
+  .article-item.active {
+    border-color: #ff3366;
+    box-shadow: 0 0 0 2px rgba(255, 51, 102, .25);
+  }
+  .article-item .a-title {
+    font-size: 13px;
+    color: #fff;
+    font-weight: 600;
+    line-height: 1.45;
+    padding-right: 22px;
+    word-break: break-all;
+  }
+  .article-item .a-meta { font-size: 11px; color: #888; margin-top: 5px; }
+  .article-item .a-del {
+    position: absolute;
+    top: 6px; right: 6px;
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    background: rgba(255, 51, 102, .85);
+    color: #fff;
+    border: none;
+    font-size: 13px;
+    line-height: 1;
+    cursor: pointer;
+    display: none;
+  }
+  .article-item:hover .a-del { display: block; }
+  .article-item .a-del:hover { background: #ff3366; }
+
+  .rule-note {
+    margin-top: auto;
+    padding: 10px;
+    background: #1a1a1a;
+    border: 1px solid #333;
+    border-radius: 8px;
+    font-size: 11px;
+    color: #999;
+    line-height: 1.8;
+  }
+  .rule-note .rule-title { color: #ffb3c6; font-weight: 600; margin-bottom: 4px; font-size: 12px; }
+  .rule-note .no { color: #777; }
+
+  /* 右侧长文编辑 */
+  .article-sidebar { width: 400px; }
+  .counter { float: right; font-size: 11px; color: #777; font-weight: 400; }
+  .counter.over { color: #ff5c7c; }
+  .article-editor {
+    width: 100%;
+    min-height: 260px;
+    max-height: 360px;
+    overflow-y: auto;
+    background: #1a1a1a;
+    border: 1px solid #444;
+    border-radius: 6px;
+    padding: 12px 14px;
+    color: #eee;
+    font-size: 15px;
+    line-height: 1.75;
+    outline: none;
+    word-break: break-word;
+  }
+  .article-editor:focus { border-color: #ff3366; }
+  .article-editor p { margin: 0 0 8px; min-height: 1.2em; }
+  .article-editor h1 { font-size: 22px; line-height: 1.45; margin: 8px 0 8px; color: #fff; font-weight: 700; }
+  .article-editor h2 { font-size: 19px; line-height: 1.45; margin: 10px 0 6px; color: #ff9db6; font-weight: 700; }
+  .article-editor h3 { font-size: 17px; line-height: 1.45; margin: 8px 0 6px; color: #ffc2d1; font-weight: 600; }
+  .article-editor blockquote {
+    margin: 8px 0;
+    padding: 2px 0 2px 10px;
+    border-left: 3px solid #ff3366;
+    color: #bbb;
+  }
+  .article-editor blockquote p { margin: 0; }
+  .article-editor ul, .article-editor ol { margin: 6px 0 8px; padding-left: 22px; }
+  .article-editor li { margin: 2px 0; }
+  .article-editor li p { margin: 0; }
+  .article-editor strong, .article-editor b { font-weight: 700; color: #fff; }
+  .article-editor em, .article-editor i { font-style: italic; }
+  .article-editor:empty::before { content: "在这里写正文，或点下面「导入排版文本」…"; color: #666; }
+  .article-editor .empty-line { color: transparent; }
+
+  .tool-btn.active {
+    background: #ff3366;
+    color: #fff;
+    border-color: #ff3366;
+  }
+  .mini-copy {
+    float: right;
+    margin-left: 8px;
+    background: #333;
+    color: #bbb;
+    border: 1px solid #555;
+    border-radius: 4px;
+    font-size: 10px;
+    padding: 1px 6px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .mini-copy:hover { background: #444; color: #fff; }
+
+  .copy-row { display: flex; gap: 8px; }
+  .copy-row .btn { margin-top: 6px; }
+
+  /* 中间长文预览：按抖音文章编辑器实测样式复刻 */
+  .article-paper {
+    width: 408px;
+    max-height: 100%;
+    overflow-y: auto;
+    background: #fff;
+    color: #161823;
+    border-radius: 10px;
+    padding: 26px 24px 60px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, .55);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  }
+  .paper-kicker {
+    font-size: 11px;
+    color: #999;
+    margin-bottom: 16px;
+    padding-bottom: 10px;
+    border-bottom: 1px dashed #e5e5e5;
+    letter-spacing: .3px;
+  }
+  .paper-title {
+    font-size: 22px;
+    line-height: 1.4;
+    font-weight: 600;
+    color: #161823;
+    margin: 0 0 8px;
+    word-break: break-word;
+  }
+  .paper-title.placeholder { color: #bbb; font-weight: 500; }
+  .paper-summary {
+    font-size: 13px;
+    line-height: 1.6;
+    color: rgba(22, 24, 35, .55);
+    margin-bottom: 18px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid rgba(22, 24, 35, .08);
+    word-break: break-word;
+  }
+  .paper-body {
+    font-size: 16px;
+    line-height: 26px;
+    color: #161823;
+    word-break: break-word;
+  }
+  .paper-body:empty::before { content: "正文预览会显示在这里"; color: #bbb; }
+  .paper-body p { margin: 0 0 16px; min-height: 26px; }
+  .paper-body h1 {
+    font-size: 19px;
+    line-height: 1.5;
+    font-weight: 500;
+    color: rgba(0, 0, 0, .85);
+    margin: 0 0 12px;
+  }
+  .paper-body h2 {
+    font-size: 18px;
+    line-height: 1.5;
+    font-weight: 500;
+    color: rgba(0, 0, 0, .85);
+    margin: 12px 0;
+  }
+  .paper-body h3 {
+    font-size: 17px;
+    line-height: 1.5;
+    font-weight: 500;
+    color: rgba(0, 0, 0, .85);
+    margin: 12px 0;
+  }
+  .paper-body strong { font-weight: 600; }
+  .paper-body em { font-style: italic; }
+  .paper-body blockquote {
+    margin: 16px 0;
+    padding: 0 0 0 8px;
+    border-left: 1px solid rgba(22, 24, 35, .6);
+    color: rgba(22, 24, 35, .6);
+  }
+  .paper-body blockquote p { margin: 0; font-size: 16px; line-height: 26px; }
+  .paper-body ul, .paper-body ol { margin: 16px 0; padding-left: 22px; }
+  .paper-body li { font-size: 16px; line-height: 24px; }
+  .paper-body li p { margin: 0; line-height: 24px; }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 34px;
+    transform: translateX(-50%) translateY(16px);
+    background: #ff3366;
+    color: #fff;
+    padding: 10px 22px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .2s, transform .2s;
+    z-index: 999;
+    max-width: 80vw;
+    text-align: center;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.err { background: #b33333; }
+
+  /* 导入弹窗 */
+  .modal-mask {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, .72);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+  }
+  .modal-mask.show { display: flex; }
+  .modal {
+    width: min(680px, 92vw);
+    background: #222;
+    border: 1px solid #444;
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 16px 50px rgba(0, 0, 0, .6);
+  }
+  .modal h3 { font-size: 15px; margin-bottom: 8px; }
+  .modal textarea {
+    width: 100%;
+    height: 260px;
+    margin-top: 10px;
+    resize: vertical;
+    line-height: 1.7;
+  }
+  .modal-actions { display: flex; gap: 8px; margin-top: 12px; }
+  .modal-actions .btn { margin-top: 0; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">🎬 抖音创作者排版台</div>
+  <nav class="mode-tabs">
+    <button class="mode-tab active" type="button" data-mode="cards" onclick="switchMode('cards')">🖼 图文卡片<span>9:16</span></button>
+    <button class="mode-tab" type="button" data-mode="article" onclick="switchMode('article')">📰 长文排版<span>抖音文章</span></button>
+  </nav>
+  <div class="topbar-note">长文排版 · 复制粘贴不改版</div>
+</header>
+
+<main id="modeCards" class="mode-panel active">
+
+<!-- 左侧：卡片列表 -->
+<div class="list-panel">
+  <h2>📋 图文卡片</h2>
+  <button class="add-btn" onclick="addCard()">+ 新增卡片</button>
+  <div id="cardList" class="card-list"></div>
+</div>
+
+<!-- 中间：编辑面板 -->
+<div class="sidebar">
+  <h1>✏️ 编辑当前卡片</h1>
+
+  <div class="group">
+    <div class="title-small">📜 主文字（可选中部分文字单独设置样式）</div>
+    <label>文字内容（点击下方工具栏按钮，为选中的文字设置样式）</label>
+    <div class="toolbar">
+      <button class="tool-btn" type="button" onclick="rtCmd('bold')" title="加粗 (Ctrl+B)"><b>B</b></button>
+      <button class="tool-btn" type="button" onclick="rtCmd('italic')" title="斜体 (Ctrl+I)"><i>I</i></button>
+      <button class="tool-btn" type="button" onclick="rtCmd('underline')" title="下划线 (Ctrl+U)"><u>U</u></button>
+      <button class="tool-btn" type="button" onclick="rtClear()" title="清除格式">清除</button>
+      <div class="tool-sep"></div>
+      <label style="color:#bbb; font-size:12px; align-self:center;">字号</label>
+      <select class="tool-input" id="rtSize" onchange="rtSize(this.value)">
+        <option value="20">20</option>
+        <option value="24">24</option>
+        <option value="28">28</option>
+        <option value="32" selected>32</option>
+        <option value="36">36</option>
+        <option value="40">40</option>
+        <option value="48">48</option>
+        <option value="60">60</option>
+        <option value="72">72</option>
+      </select>
+      <input type="color" class="tool-input tool-color" id="rtColor" value="#ffffff" onchange="rtColor(this.value)" title="文字颜色">
+      <div class="tool-sep"></div>
+      <button class="tool-btn" type="button" onclick="rtAlign('left')" title="左对齐">⇤</button>
+      <button class="tool-btn" type="button" onclick="rtAlign('center')" title="居中">⇔</button>
+      <button class="tool-btn" type="button" onclick="rtAlign('right')" title="右对齐">⇥</button>
+    </div>
+    <div id="mainText" class="richtext-editor" contenteditable="true"
+         oninput="onRichtextInput()" onmouseup="rtUpdateToolbarState()"
+         onkeyup="rtUpdateToolbarState()" onclick="rtUpdateToolbarState()"
+         onkeydown="onEditorKeyDown(event)">我不满足于在同龄人的维度里竞争，我要通过提前预演失败和疯狂进化，跃迁到另一个更高维度的信息层级。</div>
+
+    <div class="row" style="margin-top:14px;">
+      <label>默认字号</label>
+      <input type="range" id="mainSize" min="16" max="70" value="32" oninput="onFieldChange()">
+      <span class="value" id="mainSizeVal">32</span>
+    </div>
+    <div class="row">
+      <label>行间距</label>
+      <input type="range" id="mainLine" min="1.0" max="3.0" step="0.1" value="1.6" oninput="onFieldChange()">
+      <span class="value" id="mainLineVal">1.6</span>
+    </div>
+    <div class="row">
+      <label>字间距</label>
+      <input type="range" id="mainLetter" min="0" max="15" value="1" oninput="onFieldChange()">
+      <span class="value" id="mainLetterVal">1</span>
+    </div>
+    <div class="row">
+      <label>默认颜色</label>
+      <input type="color" id="mainColor" value="#ffffff" oninput="onFieldChange()">
+      <label style="min-width:50px;">默认对齐</label>
+      <select id="mainAlign" onchange="onFieldChange()">
+        <option value="center">居中</option>
+        <option value="left">左对齐</option>
+        <option value="right">右对齐</option>
+      </select>
+    </div>
+    <div class="row">
+      <label>默认粗细</label>
+      <select id="mainWeight" onchange="onFieldChange()">
+        <option value="400">常规</option>
+        <option value="600" selected>中粗</option>
+        <option value="800">粗体</option>
+      </select>
+    </div>
+    <div class="row">
+      <label>位置</label>
+      <input type="range" id="mainY" min="10" max="90" value="50" oninput="onFieldChange()">
+      <span class="value" id="mainYVal">50%</span>
+    </div>
+  </div>
+
+  <div class="group">
+    <div class="title-small">✍️ 署名 / 副标题</div>
+    <label>署名内容</label>
+    <input type="text" id="signText" value="- 诺北 -" oninput="onFieldChange()">
+    <div class="row" style="margin-top:8px;">
+      <label>字号</label>
+      <input type="range" id="signSize" min="10" max="30" value="18" oninput="onFieldChange()">
+      <span class="value" id="signSizeVal">18</span>
+    </div>
+    <div class="row">
+      <label>颜色</label>
+      <input type="color" id="signColor" value="#cccccc" oninput="onFieldChange()">
+      <label style="min-width:50px;">间距</label>
+      <input type="range" id="signGap" min="5" max="80" value="25" oninput="onFieldChange()">
+      <span class="value" id="signGapVal">25</span>
+    </div>
+    <div class="row">
+      <label>对齐</label>
+      <select id="signAlign" onchange="onFieldChange()">
+        <option value="center" selected>居中</option>
+        <option value="left">左对齐</option>
+        <option value="right">右对齐</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="group">
+    <div class="title-small">🎨 背景</div>
+    <div class="row">
+      <label>颜色</label>
+      <input type="color" id="bgColor" value="#000000" oninput="onFieldChange()">
+    </div>
+    <div class="checkbox-row">
+      <input type="checkbox" id="useGradient" onchange="onFieldChange()">
+      <label for="useGradient">渐变背景</label>
+    </div>
+    <div class="row">
+      <label>副色</label>
+      <input type="color" id="bgColor2" value="#222222" oninput="onFieldChange()">
+    </div>
+  </div>
+
+  <div class="group">
+    <div class="title-small">💾 导出</div>
+    <label>文件名</label>
+    <input type="text" id="fileName" value="抖音图文" oninput="onFieldChange()">
+    <p class="hint">单张导出使用该文件名；批量导出时自动加上卡片序号。</p>
+  </div>
+
+  <button class="btn" onclick="exportImage()">⬇ 下载当前卡片 (1080×1920)</button>
+  <button class="btn secondary" onclick="exportImage2x()">🌟 下载当前 (超清 2160×3840)</button>
+  <button class="btn secondary" onclick="exportAllImages()">📦 批量导出全部 (高清)</button>
+  <button class="btn secondary" onclick="exportAllImages2x()">📦 批量导出全部 (超清)</button>
+  <button class="btn danger" onclick="deleteCurrent()">🗑 删除当前卡片</button>
+  <button class="btn secondary" onclick="resetCurrentCard()">🔄 重置当前卡片</button>
+</div>
+
+<!-- 右侧：预览 -->
+<div class="preview">
+  <div class="canvas-wrap">
+    <div class="stage" id="stage">
+      <div class="stage-content" id="stageContent">
+        <div class="main-text" id="mainTextEl"></div>
+        <div class="sign-text" id="signTextEl"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</main>
+
+<!-- ==================== 长文排版模式 ==================== -->
+<main id="modeArticle" class="mode-panel">
+
+  <!-- 左侧：长文草稿列表 -->
+  <div class="list-panel">
+    <h2>📄 长文草稿</h2>
+    <button class="add-btn" type="button" onclick="newArticle()">+ 新建长文</button>
+    <div id="articleList" class="article-list"></div>
+    <div class="rule-note">
+      <div class="rule-title">抖音文章实测支持</div>
+      <div>✅ 标题 H1 / H2 / H3</div>
+      <div>✅ 加粗、斜体、引用、列表</div>
+      <div>✅ 空行、分段</div>
+      <div class="no">❌ 字号、颜色、对齐、下划线、删除线、段内换行（粘贴会被丢弃或变空格）</div>
+    </div>
+  </div>
+
+  <!-- 右侧：长文编辑面板 -->
+  <div class="sidebar article-sidebar">
+    <h1>📝 长文排版</h1>
+
+    <div class="group">
+      <div class="title-small">📰 文章信息</div>
+      <label>文章标题（最多 30 字）<button class="mini-copy" type="button" onclick="copyField('artTitle','标题')">复制</button><span class="counter" id="artTitleCount">0/30</span></label>
+      <input type="text" id="artTitle" maxlength="30" placeholder="请输入文章标题" oninput="onArticleMetaInput()">
+      <label style="margin-top:8px;">文章摘要（最多 30 字）<button class="mini-copy" type="button" onclick="copyField('artSummary','摘要')">复制</button><span class="counter" id="artSummaryCount">0/30</span></label>
+      <input type="text" id="artSummary" maxlength="30" placeholder="一句话摘要，吸引点击" oninput="onArticleMetaInput()">
+      <label style="margin-top:8px;">话题（最多 5 个，空格或逗号分隔）<button class="mini-copy" type="button" onclick="copyField('artTopics','话题')">复制</button><span class="counter" id="artTopicsCount">0/5</span></label>
+      <input type="text" id="artTopics" placeholder="#AI #ChatGPT #OpenAI" oninput="onArticleMetaInput()">
+    </div>
+
+    <div class="group">
+      <div class="title-small">✍️ 正文排版 <span class="counter" id="artWordCount">0 字</span></div>
+      <div class="toolbar" id="artToolbar">
+        <select class="tool-input" id="artBlock" onchange="artSetBlock(this.value)" title="段落样式">
+          <option value="p">正文</option>
+          <option value="h1">大标题 H1</option>
+          <option value="h2">小标题 H2</option>
+          <option value="h3">小标题 H3</option>
+          <option value="blockquote">引用</option>
+        </select>
+        <div class="tool-sep"></div>
+        <button class="tool-btn" type="button" onclick="artCmd('bold')" title="加粗 (Ctrl+B)"><b>B</b></button>
+        <button class="tool-btn" type="button" onclick="artCmd('italic')" title="斜体 (Ctrl+I)"><i>I</i></button>
+        <div class="tool-sep"></div>
+        <button class="tool-btn" type="button" onclick="artList('insertUnorderedList')" title="无序列表">• 列表</button>
+        <button class="tool-btn" type="button" onclick="artList('insertOrderedList')" title="有序列表">1. 列表</button>
+        <button class="tool-btn" type="button" onclick="artBlankLine()" title="插入一个空行">空行</button>
+        <button class="tool-btn" type="button" onclick="artClear()" title="清除格式，恢复正文">清除</button>
+      </div>
+      <div id="articleBody" class="article-editor" contenteditable="true"
+           oninput="onArticleBodyInput()" onpaste="onArticlePaste(event)"
+           onkeydown="onArticleKeyDown(event)" onmouseup="artUpdateToolbar()" onkeyup="artUpdateToolbar()"
+           onclick="artUpdateToolbar()"></div>
+      <p class="hint">Enter 新建段落；只保留抖音文章支持的格式，中间预览与粘贴后一致。</p>
+    </div>
+
+    <div class="group">
+      <div class="title-small">📋 复制到抖音</div>
+      <button class="btn" type="button" onclick="copyArticleRich()">📋 复制正文排版（去抖音正文 Ctrl+V）</button>
+      <button class="btn secondary" type="button" onclick="copyArticlePlain()">复制正文纯文本</button>
+      <button class="btn secondary" type="button" onclick="openImportModal()">📥 导入 Markdown / 排版文本</button>
+      <p class="hint">复制后在抖音「发布文章」正文框里直接 Ctrl+V；标题、摘要点上方「复制」。</p>
+    </div>
+
+    <button class="btn secondary" type="button" onclick="clearArticleBody()">🧹 清空当前正文</button>
+  </div>
+
+  <!-- 中间：长文预览 -->
+  <div class="preview">
+    <div class="article-paper">
+      <div class="paper-kicker">抖音文章预览 · 408px · 与粘贴后一致</div>
+      <div class="paper-title placeholder" id="paperTitle">文章标题</div>
+      <div class="paper-summary" id="paperSummary" style="display:none;"></div>
+      <div class="paper-body" id="paperBody"></div>
+    </div>
+  </div>
+
+</main>
+
+<div class="toast" id="toast"></div>
+
+<div class="modal-mask" id="importModal">
+  <div class="modal">
+    <h3>📥 导入 Markdown / 排版文本</h3>
+    <p class="hint" style="color:#999; font-size:12px;">支持：# 大标题　## 小标题　### 次级小标题　&gt; 引用　- 无序列表　1. 有序列表　**加粗**　*斜体*；每个非空行会变成独立段落，空行保留为段落间距。</p>
+    <textarea id="importText" placeholder="把排版文本粘贴到这里……"></textarea>
+    <div class="modal-actions">
+      <button class="btn" type="button" onclick="applyImport()">转换并填入正文</button>
+      <button class="btn secondary" type="button" onclick="closeImportModal()">取消</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ========== 数据结构 ==========
+  // cards: [{ id, mainText, mainSize, mainLine, mainLetter, mainColor, mainAlign, mainWeight, mainY,
+  //           signText, signSize, signColor, signGap, bgColor, bgColor2, useGradient, fileName }]
+  const STORAGE_KEY = 'douyin-cards-v2';
+  let cards = [];
+  let activeId = null;
+
+  function uid() { return 'c' + Date.now() + Math.random().toString(36).slice(2, 6); }
+
+  function defaultCard() {
+    return {
+      id: uid(),
+      mainText: '在这里输入你的文字……',
+      mainSize: 32,
+      mainLine: 1.6,
+      mainLetter: 1,
+      mainColor: '#ffffff',
+      mainAlign: 'center',
+      mainWeight: '600',
+      mainY: 50,
+      signText: '- 署名 -',
+      signSize: 18,
+      signColor: '#cccccc',
+      signGap: 25,
+      signAlign: 'center',
+      bgColor: '#000000',
+      bgColor2: '#222222',
+      useGradient: false,
+      fileName: '抖音图文'
+    };
+  }
+
+  // ========== 持久化 ==========
+  function saveCards() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ cards, activeId }));
+    } catch (e) {}
+  }
+  function loadCards() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const data = JSON.parse(raw);
+        if (data && Array.isArray(data.cards) && data.cards.length > 0) {
+          cards = data.cards;
+          activeId = data.activeId || cards[0].id;
+          return;
+        }
+      }
+    } catch (e) {}
+    // 默认：1 张卡片
+    cards = [defaultCard()];
+    activeId = cards[0].id;
+  }
+
+  // ========== 当前卡片 ==========
+  function getActive() {
+    return cards.find(c => c.id === activeId) || cards[0] || null;
+  }
+
+  // ========== 列表渲染 ==========
+  function renderList() {
+    const list = document.getElementById('cardList');
+    list.innerHTML = '';
+    if (cards.length === 0) {
+      const note = document.createElement('div');
+      note.className = 'empty-note';
+      note.textContent = '还没有卡片，点上面「+ 新增卡片」';
+      list.appendChild(note);
+      return;
+    }
+    cards.forEach((c, i) => {
+      const el = document.createElement('div');
+      el.className = 'card-thumb' + (c.id === activeId ? ' active' : '');
+      el.style.background = c.useGradient
+        ? `linear-gradient(to bottom, ${c.bgColor}, ${c.bgColor2})`
+        : c.bgColor;
+
+      el.innerHTML = `
+        <div class="thumb-num">${i + 1}</div>
+        <button class="thumb-del" title="删除此卡片">×</button>
+        <button class="thumb-up" title="上移">↑</button>
+        <button class="thumb-down" title="下移">↓</button>
+        <button class="thumb-dup" title="复制">⎘</button>
+        <div class="thumb-text">${buildThumbHTML(c)}</div>
+      `;
+      el.addEventListener('click', () => {
+        if (activeId !== c.id) {
+          activeId = c.id;
+          saveCards();
+          syncEditorFromCard();
+          renderList();
+          updateStage();
+        }
+      });
+      el.querySelector('.thumb-del').addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        if (cards.length <= 1) { alert('至少保留一张卡片。'); return; }
+        if (!confirm('确认删除这张卡片？')) return;
+        const idx = cards.findIndex(x => x.id === c.id);
+        cards.splice(idx, 1);
+        if (activeId === c.id) activeId = cards[Math.min(idx, cards.length - 1)].id;
+        saveCards(); syncEditorFromCard(); renderList(); updateStage();
+      });
+      const upBtn = el.querySelector('.thumb-up');
+      const downBtn = el.querySelector('.thumb-down');
+      const dupBtn = el.querySelector('.thumb-dup');
+      if (upBtn) upBtn.addEventListener('click', (ev) => { ev.stopPropagation(); moveCard(c.id, -1); });
+      if (downBtn) downBtn.addEventListener('click', (ev) => { ev.stopPropagation(); moveCard(c.id, 1); });
+      if (dupBtn) dupBtn.addEventListener('click', (ev) => { ev.stopPropagation(); duplicateCard(c.id); });
+      // 第一张隐藏上移，最后一张隐藏下移
+      if (upBtn) upBtn.style.display = i === 0 ? 'none' : 'flex';
+      if (downBtn) downBtn.style.display = i === cards.length - 1 ? 'none' : 'flex';
+      list.appendChild(el);
+    });
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, ch => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
+  }
+  function stripHtml(html) {
+    const d = document.createElement('div');
+    d.innerHTML = html;
+    return d.textContent || '';
+  }
+
+  // 生成缩略图内显示的 HTML（保留富文本基本样式）
+  function buildThumbHTML(c) {
+    const html = c.mainText || '';
+    // 把富文本塞进缩略图
+    // 移除换行 div 嵌套产生的多余空格
+    const cleaned = html.replace(/<div>/gi, ' ').replace(/<\/div>/gi, '')
+      .replace(/<p>/gi, ' ').replace(/<\/p>/gi, '')
+      .replace(/<br\s*\/?>/gi, ' ');
+    return cleaned;
+  }
+
+  // ========== 编辑器 <-> 卡片数据同步 ==========
+  const fieldIds = [
+    'mainText', 'mainSize', 'mainLine', 'mainLetter', 'mainColor',
+    'mainAlign', 'mainWeight', 'mainY',
+    'signText', 'signSize', 'signColor', 'signGap', 'signAlign',
+    'bgColor', 'bgColor2', 'useGradient', 'fileName'
+  ];
+
+  function syncEditorFromCard() {
+    const c = getActive();
+    if (!c) return;
+    fieldIds.forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (id === 'mainText') {
+        // mainText 是富文本编辑器，用 innerHTML；若内容为空或看起来不是HTML，则作为纯文本处理
+        const content = c[id] || '';
+        if (content.trim() === '') {
+          el.innerHTML = '';
+        } else if (content.indexOf('<') >= 0) {
+          el.innerHTML = content;
+        } else {
+          el.textContent = content;
+        }
+      } else if (el.type === 'checkbox') {
+        el.checked = !!c[id];
+      } else {
+        el.value = c[id];
+      }
+    });
+    updateValuesDisplay();
+  }
+
+  // 富文本输入变化 — 保存 HTML 到卡片
+  function onRichtextInput() {
+    const c = getActive();
+    if (!c) return;
+    const ed = document.getElementById('mainText');
+    // 把 contenteditable 自动插入的 <div>/<p> 块级结构转换为 <br> 换行
+    // 这样 Canvas 解析时只需用 \n 切分即可
+    let html = ed.innerHTML;
+    // 浏览器会插入 <div>...</div> 表示段落
+    html = html.replace(/<div>/gi, '\n').replace(/<\/div>/gi, '');
+    html = html.replace(/<p>/gi, '\n').replace(/<\/p>/gi, '');
+    // 同样把 <br> 转为 \n
+    html = html.replace(/<br\s*\/?>/gi, '\n');
+    // 清理只剩空白换行符的内容
+    const tmp = document.createElement('div');
+    tmp.innerHTML = html;
+    if ((tmp.textContent || '').trim() === '') {
+      ed.innerHTML = '';
+      html = '';
+    } else if (html.indexOf('\n') >= 0) {
+      // 重新写入用 <br> 表示换行，避免再次产生 div
+      ed.innerHTML = html.replace(/\n/g, '<br>');
+    }
+    c.mainText = html;
+    saveCards();
+    updateStage();
+    renderList();
+  }
+
+  // 其他参数（字号/颜色等）变化
+  function onFieldChange() {
+    const c = getActive();
+    if (!c) return;
+    fieldIds.forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (id === 'mainText') return; // 主文字由 onRichtextInput 处理
+      if (el.type === 'checkbox') c[id] = el.checked;
+      else c[id] = el.value;
+    });
+    saveCards();
+    updateValuesDisplay();
+    updateStage();
+    renderList();
+  }
+
+  // ===== 富文本工具栏 — 对选中文字应用样式 =====
+  function rtCmd(command) {
+    const ed = document.getElementById('mainText');
+    ed.focus();
+    // 全局 CSS 模式，避免生成 <font> 标签
+    document.execCommand('styleWithCSS', false, true);
+    document.execCommand(command, false, null);
+    onRichtextInput();
+    rtUpdateToolbarState();
+  }
+
+  // 编辑器键盘事件：拦截 Enter 用 <br>，处理 Ctrl+B/I/U
+  function onEditorKeyDown(e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      // 阻止浏览器插入 <div>
+      e.preventDefault();
+      document.execCommand('insertLineBreak', false, null);
+    } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
+      const k = e.key.toLowerCase();
+      if (k === 'b') { e.preventDefault(); rtCmd('bold'); }
+      else if (k === 'i') { e.preventDefault(); rtCmd('italic'); }
+      else if (k === 'u') { e.preventDefault(); rtCmd('underline'); }
+    }
+  }
+  function rtSize(px) {
+    const ed = document.getElementById('mainText');
+    ed.focus();
+    const selection = window.getSelection();
+    if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return;
+    const range = selection.getRangeAt(0);
+    const span = document.createElement('span');
+    span.style.fontSize = px + 'px';
+    try {
+      span.appendChild(range.extractContents());
+      span.normalize();
+      range.insertNode(span);
+      const newRange = document.createRange();
+      newRange.selectNodeContents(span);
+      selection.removeAllRanges();
+      selection.addRange(newRange);
+    } catch (e) {}
+    onRichtextInput();
+  }
+  function rtColor(color) {
+    const ed = document.getElementById('mainText');
+    ed.focus();
+    // 启用 CSS 模式，foreColor 会写到 span style（而不是 font color），自动去重
+    document.execCommand('styleWithCSS', false, true);
+    document.execCommand('foreColor', false, color);
+    onRichtextInput();
+  }
+  function rtAlign(align) {
+    const ed = document.getElementById('mainText');
+    ed.focus();
+    document.execCommand('justify' + align.charAt(0).toUpperCase() + align.slice(1), false, null);
+    onRichtextInput();
+  }
+  function rtClear() {
+    const ed = document.getElementById('mainText');
+    ed.focus();
+    document.execCommand('removeFormat', false, null);
+    onRichtextInput();
+  }
+  function rtUpdateToolbarState() {
+    try {
+      const toolbar = document.querySelector('.toolbar');
+      if (!toolbar) return;
+      const buttons = toolbar.querySelectorAll('.tool-btn');
+      buttons.forEach(b => {
+        const t = b.getAttribute('title') || '';
+        if (t.includes('加粗')) b.classList.toggle('active', document.queryCommandState('bold'));
+        else if (t.includes('斜体')) b.classList.toggle('active', document.queryCommandState('italic'));
+        else if (t.includes('下划线')) b.classList.toggle('active', document.queryCommandState('underline'));
+        else if (t.includes('左对齐')) b.classList.toggle('active', document.queryCommandState('justifyLeft'));
+        else if (t.includes('居中') && t.includes('对齐')) b.classList.toggle('active', document.queryCommandState('justifyCenter'));
+        else if (t.includes('右对齐')) b.classList.toggle('active', document.queryCommandState('justifyRight'));
+      });
+      // 同步颜色/字号
+      const selection = window.getSelection();
+      if (selection && !selection.isCollapsed && selection.rangeCount > 0) {
+        const range = selection.getRangeAt(0);
+        // 取首个文本节点的父节点
+        const container = range.commonAncestorContainer.nodeType === 1
+          ? range.commonAncestorContainer
+          : range.commonAncestorContainer.parentNode;
+        if (container && container.nodeType === 1) {
+          const cs = window.getComputedStyle(container);
+          const fs = cs.fontSize;
+          if (fs) document.getElementById('rtSize').value = parseInt(fs) || 32;
+          const c = cs.color;
+          if (c && c.indexOf('rgb') >= 0) {
+            const m = c.match(/rgb\((\d+),\s*(\d+),\s*(\d+)\)/);
+            if (m) document.getElementById('rtColor').value = rgbToHex(+m[1], +m[2], +m[3]);
+          }
+        }
+      }
+    } catch (e) {}
+  }
+
+  function rgbToHex(r, g, b) {
+    const h = n => n.toString(16).padStart(2, '0');
+    return '#' + h(r) + h(g) + h(b);
+  }
+
+  function updateValuesDisplay() {
+    const map = {
+      mainSize: 'mainSizeVal',
+      mainLine: 'mainLineVal',
+      mainLetter: 'mainLetterVal',
+      mainY: 'mainYVal',
+      signSize: 'signSizeVal',
+      signGap: 'signGapVal'
+    };
+    for (const key in map) {
+      const el = document.getElementById(map[key]);
+      const val = document.getElementById(key).value;
+      if (key === 'mainY') el.textContent = val + '%';
+      else el.textContent = val;
+    }
+  }
+
+  // ========== 卡片操作 ==========
+  function addCard() {
+    // 以当前卡片为模板新增
+    const template = getActive() || defaultCard();
+    const nc = { ...template, id: uid() };
+    nc.mainText = (template.mainText || '').trim() ? template.mainText : '新卡片文字';
+    cards.push(nc);
+    activeId = nc.id;
+    saveCards();
+    syncEditorFromCard();
+    renderList();
+    updateStage();
+  }
+
+  function deleteCurrent() {
+    if (cards.length <= 1) { alert('至少保留一张卡片。'); return; }
+    if (!confirm('确认删除当前卡片？')) return;
+    const idx = cards.findIndex(c => c.id === activeId);
+    cards.splice(idx, 1);
+    activeId = cards[Math.min(idx, cards.length - 1)].id;
+    saveCards();
+    syncEditorFromCard();
+    renderList();
+    updateStage();
+  }
+
+  function moveCard(id, dir) {
+    const idx = cards.findIndex(c => c.id === id);
+    if (idx < 0) return;
+    const newIdx = idx + dir;
+    if (newIdx < 0 || newIdx >= cards.length) return;
+    [cards[idx], cards[newIdx]] = [cards[newIdx], cards[idx]];
+    saveCards();
+    renderList();
+  }
+
+  function duplicateCard(id) {
+    const idx = cards.findIndex(c => c.id === id);
+    if (idx < 0) return;
+    const dup = { ...cards[idx], id: uid() };
+    cards.splice(idx + 1, 0, dup);
+    activeId = dup.id;
+    saveCards();
+    syncEditorFromCard();
+    renderList();
+    updateStage();
+  }
+
+  function resetCurrentCard() {
+    if (!confirm('确定要把当前卡片恢复成默认模板？此操作不会影响其他卡片。')) return;
+    const idx = cards.findIndex(c => c.id === activeId);
+    if (idx < 0) return;
+    cards[idx] = defaultCard();
+    cards[idx].id = activeId;
+    activeId = cards[idx].id;
+    saveCards();
+    syncEditorFromCard();
+    renderList();
+    updateStage();
+  }
+
+  // ========== 预览 DOM 更新 ==========
+  function updateStage(card) {
+    const c = card || getActive();
+    if (!c) return;
+
+    const stage = document.getElementById('stage');
+    const content = document.getElementById('stageContent');
+    const mainEl = document.getElementById('mainTextEl');
+    const signEl = document.getElementById('signTextEl');
+
+    stage.style.background = c.useGradient
+      ? `linear-gradient(to bottom, ${c.bgColor}, ${c.bgColor2})`
+      : c.bgColor;
+
+    const y = Number(c.mainY) || 50;
+    content.style.justifyContent = y < 50 ? 'flex-start' : y > 50 ? 'flex-end' : 'center';
+    content.style.paddingTop = y < 50 ? (y - 15) * 1.2 + '%' : '10%';
+    content.style.paddingBottom = y > 50 ? (100 - y - 15) * 1.2 + '%' : '10%';
+
+    // 使用 innerHTML 以支持富文本局部样式
+    // 如果 content 看起来不是 HTML，则转义后放入纯文本容器
+    const raw = c.mainText || '';
+    if (raw.indexOf('<') >= 0) {
+      mainEl.innerHTML = raw;
+    } else {
+      mainEl.textContent = raw;
+    }
+    mainEl.style.fontSize = c.mainSize + 'px';
+    mainEl.style.lineHeight = c.mainLine;
+    mainEl.style.letterSpacing = c.mainLetter + 'px';
+    mainEl.style.color = c.mainColor;
+    mainEl.style.textAlign = c.mainAlign;
+    mainEl.style.fontWeight = c.mainWeight;
+    // 给内部 span 也补上默认 lineHeight（否则子元素可能被浏览器默认值覆盖）
+    [...mainEl.querySelectorAll('span, b, strong, i, em, u')].forEach(node => {
+      if (!node.style.lineHeight) node.style.lineHeight = c.mainLine;
+    });
+
+    const signText = (c.signText || '').trim();
+    if (signText) {
+      signEl.textContent = signText;
+      signEl.style.display = 'block';
+      signEl.style.fontSize = c.signSize + 'px';
+      signEl.style.color = c.signColor;
+      signEl.style.textAlign = c.signAlign || 'center';
+      signEl.style.marginTop = c.signGap + 'px';
+      signEl.style.fontWeight = '400';
+      signEl.style.lineHeight = '1.5';
+    } else {
+      signEl.textContent = '';
+      signEl.style.display = 'none';
+    }
+  }
+
+  // ========== Canvas 导出（富文本支持） ==========
+  // 把富文本 HTML 解析成 { lines: [{ segments: [{text,fontSize,color,bold,italic,underline}], align }] }
+  function parseRichText(html, m) {
+    if (!html || html.trim() === '') return { lines: [] };
+    const div = document.createElement('div');
+    div.innerHTML = html;
+
+    const result = { lines: [] };
+    let currentLine = { segments: [], align: 'default', isBlock: false };
+    const defaultAlign = 'center';
+
+    // 挨个节点遍历
+    function walk(node, inheritedStyle) {
+      const style = { ...inheritedStyle };
+      let blockCreated = false; // 标记是否已经在当前节点内创建过 block 行
+
+      if (node.nodeType === Node.TEXT_NODE) {
+        const text = node.textContent;
+        if (text) {
+          // 在文本节点中，如果有换行符，拆分行
+          const parts = text.split('\n');
+          for (let p = 0; p < parts.length; p++) {
+            if (p > 0) {
+              // 换行符：提交当前行，开始新行
+              flushLine();
+            }
+            if (parts[p]) {
+              currentLine.segments.push({
+                text: parts[p],
+                fontSize: style.fontSize || null,
+                color: style.color || null,
+                bold: style.bold || false,
+                italic: style.italic || false,
+                underline: style.underline || false
+              });
+            }
+          }
+        }
+      } else if (node.nodeType === Node.ELEMENT_NODE) {
+        const tag = node.tagName.toLowerCase();
+
+        // 继承/更新样式
+        if (tag === 'b' || tag === 'strong') style.bold = true;
+        if (tag === 'i' || tag === 'em') style.italic = true;
+        if (tag === 'u') style.underline = true;
+        if (tag === 'font' && node.getAttribute('color')) style.color = node.getAttribute('color');
+
+        if (node.style.fontSize) style.fontSize = parseInt(node.style.fontSize) || null;
+        if (node.style.color) style.color = node.style.color;
+
+        // 处理对齐（div/p 等块级元素）
+        if (tag === 'div' || tag === 'p' || tag === 'h1' || tag === 'h2' || tag === 'h3' || tag === 'h4') {
+          flushLine(); // 先提交当前行
+
+          // 读取该块的对齐
+          let blockAlign = defaultAlign;
+          if (node.style.textAlign) blockAlign = node.style.textAlign;
+          else if (node.align) blockAlign = node.align;
+
+          // 遍历子节点
+          const parentLineBackup = currentLine;
+          currentLine = { segments: [], align: blockAlign, isBlock: true };
+          for (const child of node.childNodes) {
+            walk(child, style);
+          }
+          flushLine();
+          currentLine = parentLineBackup; // 恢复
+          return;
+        }
+
+        // BR 标签 = 换行
+        if (tag === 'br') {
+          flushLine();
+          return;
+        }
+
+        // 遍历子节点
+        for (const child of node.childNodes) {
+          walk(child, style);
+        }
+      }
+    }
+
+    function flushLine() {
+      if (currentLine.segments.length > 0) {
+        result.lines.push({
+          segments: currentLine.segments,
+          align: currentLine.align === 'default' ? defaultAlign : currentLine.align
+        });
+      } else if (currentLine.isBlock) {
+        // 空的块也留一行
+        result.lines.push({
+          segments: [{ text: '', fontSize: null, color: null, bold: false, italic: false, underline: false }],
+          align: currentLine.align === 'default' ? defaultAlign : currentLine.align
+        });
+      }
+      currentLine = { segments: [], align: 'default', isBlock: false };
+    }
+
+    for (const child of div.childNodes) {
+      walk(child, {});
+      if (currentLine.segments.length > 0) {
+        // 如果当前有未提交的行（非块级元素结尾），在下个块级开始前不提交
+        // 但整个HTML结束后必须提交
+      }
+    }
+    flushLine();
+
+    return result;
+  }
+
+  function renderCardToCanvas(card, scale) {
+    const W = 1080 * scale;
+    const H = 1920 * scale;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+
+    // 背景
+    if (card.useGradient) {
+      const g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, card.bgColor);
+      g.addColorStop(1, card.bgColor2);
+      ctx.fillStyle = g;
+    } else {
+      ctx.fillStyle = card.bgColor;
+    }
+    ctx.fillRect(0, 0, W, H);
+
+    const m = 3 * scale;
+    const defaultSize = Number(card.mainSize) * m;
+    const defaultLineH = defaultSize * parseFloat(card.mainLine);
+    const mainLetter = parseFloat(card.mainLetter) * m;
+    const defaultColor = card.mainColor;
+    const isBoldDefault = Number(card.mainWeight) >= 600;
+
+    const padding = W * 0.12;
+    const maxWidth = W - padding * 2;
+
+    // 解析富文本
+    const parsed = parseRichText(card.mainText || '', m);
+    let lines = parsed.lines;
+
+    if (lines.length === 0) lines = [{ segments: [{ text: '', fontSize: null, color: null, bold: false, italic: false, underline: false }], align: card.mainAlign }];
+
+    // 先把每个逻辑行做自动换行（按最大宽度逐段检测）
+    const wrappedLines = [];
+    for (const l of lines) {
+      if (l.segments.length === 0) {
+        wrappedLines.push(l);
+        continue;
+      }
+      // 把 segments 拼成连续的字符流，按字符逐个检测换行
+      const chars = [];
+      for (const seg of l.segments) {
+        for (const ch of seg.text) {
+          chars.push({
+            char: ch,
+            fontSize: (seg.fontSize || 0) * m || defaultSize,
+            color: seg.color || defaultColor,
+            bold: seg.bold || isBoldDefault,
+            italic: seg.italic || false,
+            underline: seg.underline || false
+          });
+        }
+        // 每个 segment 结束时插入一个 "segBoundary" 标记
+        chars.push(null); // segment boundary marker
+      }
+
+      let curChars = [];
+      function groupCharsToSegments(arr) {
+        // 连续相同样式合并为一个 segment
+        const result = [];
+        for (let i = 0; i < arr.length; i++) {
+          const ch = arr[i];
+          if (result.length === 0) {
+            result.push({ text: ch.char, fontSize: ch.fontSize, color: ch.color, bold: ch.bold, italic: ch.italic, underline: ch.underline });
+          } else {
+            const last = result[result.length - 1];
+            if (last.fontSize === ch.fontSize && last.color === ch.color && last.bold === ch.bold && last.italic === ch.italic && last.underline === ch.underline) {
+              last.text += ch.char;
+            } else {
+              result.push({ text: ch.char, fontSize: ch.fontSize, color: ch.color, bold: ch.bold, italic: ch.italic, underline: ch.underline });
+            }
+          }
+        }
+        return result;
+      }
+
+      function measureWidth(segments) {
+        let total = 0;
+        const count = segments.reduce((s, seg) => s + seg.text.length, 0);
+        for (const seg of segments) {
+          const weight = seg.bold ? 'bold' : 'normal';
+          const fs = seg.fontSize;
+          ctx.font = `${seg.italic ? 'italic' : 'normal'} ${weight} ${fs}px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif`;
+          total += ctx.measureText(seg.text).width;
+        }
+        if (count > 0) total += (count - 1) * mainLetter;
+        return total;
+      }
+
+      let i = 0;
+      while (i < chars.length) {
+        const ch = chars[i];
+        if (ch === null) {
+          i++;
+          continue; // 跳过 segment 边界
+        }
+        // 尝试往当前行追加
+        const testChars = [...curChars, ch];
+        const testSegs = groupCharsToSegments(testChars);
+        if (measureWidth(testSegs) > maxWidth && curChars.length > 0) {
+          // 换行
+          wrappedLines.push({ segments: groupCharsToSegments(curChars), align: l.align });
+          curChars = [ch];
+        } else {
+          curChars.push(ch);
+        }
+        i++;
+      }
+      if (curChars.length > 0) {
+        wrappedLines.push({ segments: groupCharsToSegments(curChars), align: l.align });
+      }
+    }
+
+    // 计算总高度
+    let totalTextH = 0;
+    const lineHeights = [];
+    for (const l of wrappedLines) {
+      let maxSize = defaultSize;
+      for (const seg of l.segments) {
+        if (seg.fontSize > maxSize) maxSize = seg.fontSize;
+      }
+      const lh = maxSize * parseFloat(card.mainLine);
+      lineHeights.push(lh);
+      totalTextH += lh;
+    }
+
+    const signText = (card.signText || '').trim();
+    const signSize = Number(card.signSize) * m;
+    const signGap = Number(card.signGap) * m;
+    let signBlock = 0;
+    if (signText) signBlock = signSize * 1.5 + signGap;
+
+    const totalH = totalTextH + signBlock;
+    const yPos = Number(card.mainY) / 100;
+    let curY = H * yPos - totalH / 2;
+
+    ctx.textBaseline = 'middle';
+
+    for (let li = 0; li < wrappedLines.length; li++) {
+      const l = wrappedLines[li];
+      const lh = lineHeights[li];
+      const y = curY + lh * 0.5;
+
+      // 计算这行的总宽度
+      const segs = l.segments;
+      const count = segs.reduce((s, seg) => s + seg.text.length, 0);
+      let totalW = 0;
+      for (const seg of segs) {
+        const fs = seg.fontSize;
+        const weight = seg.bold ? 'bold' : 'normal';
+        ctx.font = `${seg.italic ? 'italic' : 'normal'} ${weight} ${fs}px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif`;
+        totalW += ctx.measureText(seg.text).width;
+      }
+      if (count > 0) totalW += (count - 1) * mainLetter;
+
+      let startX;
+      if (l.align === 'left') startX = padding;
+      else if (l.align === 'right') startX = W - padding - totalW;
+      else startX = (W - totalW) / 2;
+
+      ctx.textAlign = 'left';
+      let cx = startX;
+
+      for (const seg of segs) {
+        const fs = seg.fontSize;
+        const weight = seg.bold ? 'bold' : 'normal';
+        ctx.font = `${seg.italic ? 'italic' : 'normal'} ${weight} ${fs}px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif`;
+        ctx.fillStyle = seg.color;
+
+        // 逐字符绘制（处理字间距）
+        const text = seg.text;
+        const charWidths = [];
+        for (const ch of text) {
+          charWidths.push(ctx.measureText(ch).width);
+        }
+
+        for (let j = 0; j < text.length; j++) {
+          ctx.fillText(text[j], cx, y);
+          if (seg.underline) {
+            // 简略下划线
+            const uw = charWidths[j];
+            const uy = y + fs * 0.45;
+            ctx.strokeStyle = seg.color;
+            ctx.lineWidth = Math.max(1, fs * 0.06);
+            ctx.beginPath();
+            ctx.moveTo(cx, uy);
+            ctx.lineTo(cx + uw, uy);
+            ctx.stroke();
+          }
+          cx += charWidths[j];
+          if (j < text.length - 1) cx += mainLetter;
+        }
+      }
+      curY += lh;
+    }
+
+    if (signText) {
+      const signY = curY + signGap + signSize * 0.75;
+      ctx.font = `400 ${signSize}px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif`;
+      ctx.fillStyle = card.signColor;
+      const signAlign = card.signAlign || 'center';
+      let sx;
+      if (signAlign === 'left') sx = padding;
+      else if (signAlign === 'right') sx = W - padding;
+      else sx = W / 2;
+      ctx.textAlign = signAlign;
+      ctx.fillText(signText, sx, signY);
+    }
+
+    return Promise.resolve(canvas);
+  }
+
+  async function exportImage(scale = 1) {
+    const c = getActive();
+    if (!c) return;
+    const canvas = await renderCardToCanvas(c, scale);
+    const W = 1080 * scale;
+    const H = 1920 * scale;
+    downloadCanvas(canvas, buildFileName(c.fileName, '', W, H));
+  }
+  function exportImage2x() { exportImage(2); }
+
+  async function exportAllImages(scale = 1) {
+    if (cards.length === 0) { alert('没有卡片。'); return; }
+    if (!confirm(`将导出 ${cards.length} 张图片，继续？`)) return;
+    const W = 1080 * scale;
+    const H = 1920 * scale;
+    for (let i = 0; i < cards.length; i++) {
+      const c = cards[i];
+      const canvas = await renderCardToCanvas(c, scale);
+      downloadCanvas(canvas, buildFileName(c.fileName, String(i + 1), W, H));
+      await new Promise(r => setTimeout(r, 250));
+    }
+  }
+  function exportAllImages2x() { exportAllImages(2); }
+
+  function buildFileName(base, suffix, W, H) {
+    let n = (base || '抖音图文').trim().replace(/[\\/:*?"<>|]/g, '_');
+    const seq = suffix ? `-${suffix}` : '';
+    return `${n}${seq}-${W}x${H}.png`;
+  }
+
+  function downloadCanvas(canvas, filename) {
+    const dataUrl = canvas.toDataURL('image/png');
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = filename;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => document.body.removeChild(a), 500);
+  }
+
+  // ========== 初始化 ==========
+  loadCards();
+  syncEditorFromCard();
+  renderList();
+  updateStage();
+
+  // ========================================================================
+  // 模式切换：图文卡片 / 长文排版
+  // ========================================================================
+  function switchMode(mode) {
+    const isArticle = mode === 'article';
+    document.getElementById('modeCards').classList.toggle('active', !isArticle);
+    document.getElementById('modeArticle').classList.toggle('active', isArticle);
+    document.querySelectorAll('.mode-tab').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.mode === mode);
+    });
+    try { localStorage.setItem('douyin-active-mode', mode); } catch (e) {}
+    if (isArticle) {
+      renderArticleList();
+      updateArticlePreview();
+    }
+  }
+
+  // ========================================================================
+  // 长文排版：数据与持久化
+  // ========================================================================
+  const ARTICLE_KEY = 'douyin-articles-v1';
+  let articles = [];
+  let articleActiveId = null;
+  let savedArticleRange = null;
+
+  function articleUid() { return 'a' + Date.now() + Math.random().toString(36).slice(2, 6); }
+
+  function defaultArticle() {
+    return { id: articleUid(), title: '', summary: '', topics: '', html: '', updatedAt: Date.now() };
+  }
+
+  function loadArticles() {
+    try {
+      const raw = localStorage.getItem(ARTICLE_KEY);
+      if (raw) {
+        const data = JSON.parse(raw);
+        if (data && Array.isArray(data.articles) && data.articles.length > 0) {
+          articles = data.articles.map(a => ({ ...defaultArticle(), ...a, id: a.id || articleUid() }));
+          articleActiveId = data.activeId || articles[0].id;
+          if (!articles.find(a => a.id === articleActiveId)) articleActiveId = articles[0].id;
+          return;
+        }
+      }
+    } catch (e) {}
+    articles = [defaultArticle()];
+    articleActiveId = articles[0].id;
+  }
+
+  function saveArticles() {
+    try {
+      localStorage.setItem(ARTICLE_KEY, JSON.stringify({ articles, activeId: articleActiveId }));
+    } catch (e) {}
+  }
+
+  function getActiveArticle() {
+    return articles.find(a => a.id === articleActiveId) || articles[0] || null;
+  }
+
+  // ========================================================================
+  // 长文排版：HTML 清洗（只保留抖音文章实测支持的标签）
+  // 支持：p / h1 / h2 / h3 / blockquote / ul / ol / li / strong / em / 空段落
+  // 丢弃：颜色、字号、对齐、下划线、删除线、段内 <br>（抖音会丢或变空格）
+  // ========================================================================
+  const ARTICLE_BLOCK_TAGS = ['P', 'DIV', 'SECTION', 'ARTICLE', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE', 'UL', 'OL'];
+
+  function articleInlineOf(node, bold, italic) {
+    if (node.nodeType === 3) {
+      return escapeHtml(String(node.nodeValue).replace(/\u00a0/g, ' ').replace(/[\t\r\n]+/g, ' '));
+    }
+    if (node.nodeType !== 1) return '';
+    const tag = node.tagName;
+    if (tag === 'BR') return ' '; // 抖音会把段内 <br> 变空格，这里保持一致
+    if (tag === 'SCRIPT' || tag === 'STYLE') return '';
+    const isB = (tag === 'B' || tag === 'STRONG');
+    const isI = (tag === 'I' || tag === 'EM');
+    const nb = bold || isB;
+    const ni = italic || isI;
+    let inner = '';
+    for (const c of node.childNodes) inner += articleInlineOf(c, nb, ni);
+    if (isB && !bold) inner = '<strong>' + inner + '</strong>';
+    if (isI && !italic) inner = '<em>' + inner + '</em>';
+    return inner;
+  }
+
+  function articleInlineFromNodes(nodes) {
+    let s = '';
+    for (const n of nodes) s += articleInlineOf(n, false, false);
+    return s.replace(/\s+/g, ' ').trim();
+  }
+
+  function articleConvertBlock(el) {
+    const tag = el.tagName;
+    const lower = tag.toLowerCase();
+
+    if (tag === 'H1' || tag === 'H2' || tag === 'H3') {
+      const inner = articleInlineFromNodes(el.childNodes);
+      return inner ? [`<${lower}>${inner}</${lower}>`] : ['<p><br></p>'];
+    }
+    if (tag === 'H4' || tag === 'H5' || tag === 'H6') {
+      const inner = articleInlineFromNodes(el.childNodes);
+      return inner ? [`<p>${inner}</p>`] : ['<p><br></p>'];
+    }
+
+    if (tag === 'BLOCKQUOTE') {
+      const paras = [];
+      let buf = '';
+      const flushBuf = () => {
+        const t = buf.replace(/\s+/g, ' ').trim();
+        if (t) paras.push(t);
+        buf = '';
+      };
+      for (const c of el.childNodes) {
+        if (c.nodeType === 1 && ['P', 'DIV', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6'].includes(c.tagName)) {
+          flushBuf();
+          const t = articleInlineFromNodes(c.childNodes);
+          if (t) paras.push(t);
+        } else if (c.nodeType === 1 && (c.tagName === 'UL' || c.tagName === 'OL')) {
+          flushBuf();
+          c.querySelectorAll(':scope > li').forEach(li => {
+            const t = articleInlineFromNodes(li.childNodes);
+            if (t) paras.push(t);
+          });
+        } else {
+          buf += articleInlineOf(c, false, false);
+        }
+      }
+      flushBuf();
+      if (!paras.length) return ['<p><br></p>'];
+      return ['<blockquote>' + paras.map(t => `<p>${t}</p>`).join('') + '</blockquote>'];
+    }
+
+    if (tag === 'UL' || tag === 'OL') {
+      const items = [...el.children].filter(c => c.tagName === 'LI');
+      if (!items.length) {
+        const t = articleInlineFromNodes(el.childNodes);
+        return t ? [`<p>${t}</p>`] : ['<p><br></p>'];
+      }
+      let lis = '';
+      for (const li of items) {
+        const innerParas = [];
+        let buf = '';
+        const flushBuf = () => {
+          const t = buf.replace(/\s+/g, ' ').trim();
+          if (t) innerParas.push(t);
+          buf = '';
+        };
+        for (const c of li.childNodes) {
+          if (c.nodeType === 1 && ['P', 'DIV', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6'].includes(c.tagName)) {
+            flushBuf();
+            const t = articleInlineFromNodes(c.childNodes);
+            if (t) innerParas.push(t);
+          } else if (c.nodeType === 1 && ['UL', 'OL'].includes(c.tagName)) {
+            flushBuf();
+            c.querySelectorAll('li').forEach(nli => {
+              const t = articleInlineFromNodes(nli.childNodes);
+              if (t) innerParas.push('· ' + t);
+            });
+          } else {
+            buf += articleInlineOf(c, false, false);
+          }
+        }
+        flushBuf();
+        if (!innerParas.length) innerParas.push('');
+        lis += '<li>' + innerParas.map(t => t ? `<p>${t}</p>` : '<p><br></p>').join('') + '</li>';
+      }
+      return [`<${lower}>${lis}</${lower}>`];
+    }
+
+    // P / DIV 等
+    const hasBlockChild = [...el.children].some(c => ARTICLE_BLOCK_TAGS.includes(c.tagName));
+    if (hasBlockChild) {
+      const out = [];
+      let buf = '';
+      const flushBuf = () => {
+        const t = buf.replace(/\s+/g, ' ').trim();
+        if (t) out.push(`<p>${t}</p>`);
+        buf = '';
+      };
+      for (const c of el.childNodes) {
+        if (c.nodeType === 1 && ARTICLE_BLOCK_TAGS.includes(c.tagName)) {
+          flushBuf();
+          out.push(...articleConvertBlock(c));
+        } else {
+          buf += articleInlineOf(c, false, false);
+        }
+      }
+      flushBuf();
+      return out.length ? out : ['<p><br></p>'];
+    }
+    const inner = articleInlineFromNodes(el.childNodes);
+    return inner ? [`<p>${inner}</p>`] : ['<p><br></p>'];
+  }
+
+  function sanitizeArticleHtml(html) {
+    if (!html) return '';
+    const tpl = document.createElement('template');
+    tpl.innerHTML = html;
+    const out = [];
+    let buf = '';
+    const flushBuf = () => {
+      const t = buf.replace(/\s+/g, ' ').trim();
+      if (t) out.push(`<p>${t}</p>`);
+      buf = '';
+    };
+    for (const c of tpl.content.childNodes) {
+      if (c.nodeType === 3) {
+        buf += escapeHtml(String(c.nodeValue).replace(/\u00a0/g, ' ').replace(/[\t\r\n]+/g, ' '));
+      } else if (c.nodeType === 1) {
+        if (ARTICLE_BLOCK_TAGS.includes(c.tagName)) {
+          flushBuf();
+          out.push(...articleConvertBlock(c));
+        } else if (c.tagName === 'BR') {
+          buf += ' ';
+        } else if (c.tagName !== 'SCRIPT' && c.tagName !== 'STYLE') {
+          buf += articleInlineOf(c, false, false);
+        }
+      }
+    }
+    flushBuf();
+    return out.join('');
+  }
+
+  function articleHtmlToPlain(html) {
+    const clean = sanitizeArticleHtml(html || '');
+    if (!clean) return '';
+    const d = document.createElement('div');
+    d.innerHTML = clean;
+    const lines = [];
+    for (const el of d.children) {
+      if (el.tagName === 'UL' || el.tagName === 'OL') {
+        [...el.children].forEach((li, i) => {
+          const prefix = el.tagName === 'OL' ? `${i + 1}. ` : '• ';
+          const t = li.textContent.replace(/\s+/g, ' ').trim();
+          if (t) lines.push(prefix + t);
+        });
+      } else if (el.tagName === 'BLOCKQUOTE') {
+        const ps = [...el.querySelectorAll('p')];
+        if (ps.length) ps.forEach(p => lines.push('> ' + p.textContent.trim()));
+        else lines.push('> ' + el.textContent.trim());
+      } else {
+        lines.push(el.textContent.replace(/\s+/g, ' ').trim());
+      }
+    }
+    return lines.join('\n');
+  }
+
+  function articleTextLength(html) {
+    const d = document.createElement('div');
+    d.innerHTML = sanitizeArticleHtml(html || '');
+    return (d.textContent || '').replace(/\s+/g, '').length;
+  }
+
+  // ========================================================================
+  // Markdown / 纯文本 → 抖音文章 HTML
+  // ========================================================================
+  function mdInlineToHtml(s) {
+    let out = escapeHtml(s);
+    out = out.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+    out = out.replace(/__(.+?)__/g, '<strong>$1</strong>');
+    out = out.replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>');
+    return out;
+  }
+
+  function markdownToArticleHtml(text) {
+    const src = String(text || '').replace(/\r\n?/g, '\n');
+    if (!src.trim()) return '';
+    const lines = src.split('\n');
+    const out = [];
+    let i = 0;
+    while (i < lines.length) {
+      const raw = lines[i];
+      const line = raw.replace(/\u00a0/g, ' ').trim();
+
+      if (!line) { out.push('<p><br></p>'); i++; continue; }
+
+      // 标题
+      let m = line.match(/^(#{1,3})\s+(.*)$/);
+      if (m) {
+        const level = m[1].length;
+        let txt = m[2].replace(/\s+#+\s*$/, '').trim();
+        out.push(`<h${level}>${mdInlineToHtml(txt)}</h${level}>`);
+        i++; continue;
+      }
+
+      // 引用（连续多行合并进一个 blockquote）
+      if (/^>\s?/.test(line)) {
+        const quotes = [];
+        while (i < lines.length && /^>\s?/.test(lines[i].trim())) {
+          const q = lines[i].trim().replace(/^>\s?/, '').trim();
+          if (q) quotes.push(mdInlineToHtml(q));
+          i++;
+        }
+        if (quotes.length) out.push('<blockquote>' + quotes.map(q => `<p>${q}</p>`).join('') + '</blockquote>');
+        continue;
+      }
+
+      // 无序列表
+      if (/^[-*+]\s+/.test(line)) {
+        const items = [];
+        while (i < lines.length && /^[-*+]\s+/.test(lines[i].trim())) {
+          items.push(mdInlineToHtml(lines[i].trim().replace(/^[-*+]\s+/, '').trim()));
+          i++;
+        }
+        if (items.length) out.push('<ul>' + items.map(t => `<li><p>${t}</p></li>`).join('') + '</ul>');
+        continue;
+      }
+
+      // 有序列表
+      if (/^\d+[.、)]\s+/.test(line)) {
+        const items = [];
+        while (i < lines.length && /^\d+[.、)]\s+/.test(lines[i].trim())) {
+          items.push(mdInlineToHtml(lines[i].trim().replace(/^\d+[.、)]\s+/, '').trim()));
+          i++;
+        }
+        if (items.length) out.push('<ol>' + items.map(t => `<li><p>${t}</p></li>`).join('') + '</ol>');
+        continue;
+      }
+
+      // 普通段落（一行一段）
+      out.push(`<p>${mdInlineToHtml(line)}</p>`);
+      i++;
+    }
+    return sanitizeArticleHtml(out.join(''));
+  }
+
+  // ========================================================================
+  // 长文排版：列表与编辑器同步
+  // ========================================================================
+  function renderArticleList() {
+    const list = document.getElementById('articleList');
+    if (!list) return;
+    list.innerHTML = '';
+    articles.forEach(a => {
+      const el = document.createElement('div');
+      el.className = 'article-item' + (a.id === articleActiveId ? ' active' : '');
+      const titleText = (a.title || '').trim() || '未命名长文';
+      const d = new Date(a.updatedAt || Date.now());
+      const hh = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+      el.innerHTML = `
+        <div class="a-title">${escapeHtml(titleText)}</div>
+        <div class="a-meta">${articleTextLength(a.html)} 字 · ${hh}</div>
+        <button class="a-del" type="button" title="删除此长文">×</button>
+      `;
+      el.addEventListener('click', () => {
+        if (articleActiveId !== a.id) switchArticle(a.id);
+      });
+      el.querySelector('.a-del').addEventListener('click', ev => {
+        ev.stopPropagation();
+        deleteArticle(a.id);
+      });
+      list.appendChild(el);
+    });
+  }
+
+  function syncArticleEditorFromData() {
+    const a = getActiveArticle();
+    if (!a) return;
+    document.getElementById('artTitle').value = a.title || '';
+    document.getElementById('artSummary').value = a.summary || '';
+    document.getElementById('artTopics').value = a.topics || '';
+    document.getElementById('articleBody').innerHTML = sanitizeArticleHtml(a.html || '');
+    savedArticleRange = null;
+    updateArticleCounts();
+    updateArticlePreview();
+    artUpdateToolbar();
+  }
+
+  function switchArticle(id) {
+    // 先把当前编辑器里的内容存回
+    syncArticleFromDom();
+    articleActiveId = id;
+    saveArticles();
+    syncArticleEditorFromData();
+    renderArticleList();
+  }
+
+  function newArticle() {
+    syncArticleFromDom();
+    const a = defaultArticle();
+    articles.push(a);
+    articleActiveId = a.id;
+    saveArticles();
+    syncArticleEditorFromData();
+    renderArticleList();
+    document.getElementById('artTitle').focus();
+  }
+
+  function deleteArticle(id) {
+    if (articles.length <= 1) { alert('至少保留一篇长文。'); return; }
+    if (!confirm('确认删除这篇长文？')) return;
+    const idx = articles.findIndex(a => a.id === id);
+    if (idx < 0) return;
+    const wasActive = articleActiveId === id;
+    articles.splice(idx, 1);
+    if (wasActive) articleActiveId = articles[Math.min(idx, articles.length - 1)].id;
+    saveArticles();
+    if (wasActive) syncArticleEditorFromData();
+    renderArticleList();
+    updateArticlePreview();
+  }
+
+  function syncArticleFromDom() {
+    const a = getActiveArticle();
+    if (!a) return;
+    a.title = document.getElementById('artTitle').value;
+    a.summary = document.getElementById('artSummary').value;
+    a.topics = document.getElementById('artTopics').value;
+    a.html = document.getElementById('articleBody').innerHTML;
+  }
+
+  function updateArticleCounts() {
+    const title = document.getElementById('artTitle').value || '';
+    const summary = document.getElementById('artSummary').value || '';
+    const topicsRaw = document.getElementById('artTopics').value || '';
+    const tCount = document.getElementById('artTitleCount');
+    const sCount = document.getElementById('artSummaryCount');
+    const pCount = document.getElementById('artTopicsCount');
+    tCount.textContent = title.length + '/30';
+    tCount.classList.toggle('over', title.length > 30);
+    sCount.textContent = summary.length + '/30';
+    sCount.classList.toggle('over', summary.length > 30);
+    const topicList = topicsRaw.split(/[\s,，]+/).map(s => s.trim()).filter(Boolean);
+    pCount.textContent = topicList.length + '/5';
+    pCount.classList.toggle('over', topicList.length > 5);
+    const wc = articleTextLength(document.getElementById('articleBody').innerHTML);
+    document.getElementById('artWordCount').textContent = wc + ' 字';
+  }
+
+  function updateArticlePreview() {
+    const a = getActiveArticle();
+    if (!a) return;
+    const title = (a.title || '').trim();
+    const summary = (a.summary || '').trim();
+    const pt = document.getElementById('paperTitle');
+    pt.textContent = title || '文章标题';
+    pt.classList.toggle('placeholder', !title);
+    const ps = document.getElementById('paperSummary');
+    ps.textContent = summary;
+    ps.style.display = summary ? 'block' : 'none';
+    document.getElementById('paperBody').innerHTML = sanitizeArticleHtml(a.html || '');
+  }
+
+  // ========================================================================
+  // 长文编辑：输入、工具栏、粘贴
+  // ========================================================================
+  function onArticleMetaInput() {
+    const a = getActiveArticle();
+    if (!a) return;
+    a.title = document.getElementById('artTitle').value;
+    a.summary = document.getElementById('artSummary').value;
+    a.topics = document.getElementById('artTopics').value;
+    a.updatedAt = Date.now();
+    saveArticles();
+    updateArticleCounts();
+    updateArticlePreview();
+    renderArticleList();
+  }
+
+  // 修正 contenteditable 产生的不合法嵌套（如 <p><ul>...</ul></p>）
+  function fixArticleEditorDom() {
+    const ed = document.getElementById('articleBody');
+    if (!ed) return;
+    let guard = 0;
+    while (guard++ < 100) {
+      const nested = ed.querySelector('p > ul, p > ol, p > blockquote, p > h1, p > h2, p > h3, p > div, h1 > ul, h1 > ol, h2 > ul, h2 > ol, h3 > ul, h3 > ol, blockquote > ul, blockquote > ol');
+      if (!nested) break;
+      const parent = nested.parentElement;
+      if (!parent || !parent.parentNode) break;
+      const hasOther = Array.from(parent.childNodes).some(n => n !== nested && (n.nodeType === 1 ? n.tagName !== 'BR' : (n.nodeValue || '').trim()));
+      if (hasOther) parent.parentNode.insertBefore(nested, parent.nextSibling);
+      else { parent.parentNode.insertBefore(nested, parent); parent.remove(); }
+    }
+  }
+
+  function afterArticleEdit() {
+    fixArticleEditorDom();
+    const ed = document.getElementById('articleBody');
+    const a = getActiveArticle();
+    if (!a) return;
+    a.html = ed.innerHTML;
+    a.updatedAt = Date.now();
+    saveArticles();
+    updateArticleCounts();
+    updateArticlePreview();
+    renderArticleList();
+  }
+
+  function onArticleBodyInput() {
+    afterArticleEdit();
+  }
+
+  function restoreArticleSelection() {
+    const ed = document.getElementById('articleBody');
+    ed.focus();
+    const sel = window.getSelection();
+    if (savedArticleRange) {
+      sel.removeAllRanges();
+      sel.addRange(savedArticleRange);
+    } else if (!sel.rangeCount || !ed.contains(sel.anchorNode)) {
+      const r = document.createRange();
+      r.selectNodeContents(ed);
+      r.collapse(false);
+      sel.removeAllRanges();
+      sel.addRange(r);
+    }
+  }
+
+  function artCmd(command) {
+    restoreArticleSelection();
+    document.execCommand('styleWithCSS', false, false);
+    document.execCommand(command, false, null);
+    afterArticleEdit();
+    artUpdateToolbar();
+  }
+
+  function artSetBlock(tag) {
+    restoreArticleSelection();
+    const ed = document.getElementById('articleBody');
+    if (!ed.textContent.trim() && !ed.querySelector('p,h1,h2,h3,blockquote,li')) {
+      // 空编辑器里先放一个块
+      if (tag === 'p') { afterArticleEdit(); return; }
+      ed.innerHTML = `<${tag}><br></${tag}>`;
+      afterArticleEdit();
+      return;
+    }
+    document.execCommand('formatBlock', false, tag);
+    afterArticleEdit();
+    artUpdateToolbar();
+  }
+
+  function artList(command) {
+    restoreArticleSelection();
+    document.execCommand(command, false, null);
+    afterArticleEdit();
+    artUpdateToolbar();
+  }
+
+  function artBlankLine() {
+    restoreArticleSelection();
+    const ed = document.getElementById('articleBody');
+    const sel = window.getSelection();
+    if (!sel.rangeCount) return;
+    let block = sel.anchorNode;
+    if (block && block.nodeType === 3) block = block.parentElement;
+    while (block && block.parentElement !== ed) block = block.parentElement;
+    const p = document.createElement('p');
+    p.innerHTML = '<br>';
+    if (block && block.parentElement === ed) block.insertAdjacentElement('afterend', p);
+    else ed.appendChild(p);
+    const r = document.createRange();
+    r.setStart(p, 0);
+    r.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(r);
+    savedArticleRange = r.cloneRange();
+    afterArticleEdit();
+  }
+
+  function artClear() {
+    restoreArticleSelection();
+    document.execCommand('removeFormat', false, null);
+    document.execCommand('formatBlock', false, 'p');
+    afterArticleEdit();
+    artUpdateToolbar();
+  }
+
+  function onArticleKeyDown(e) {
+    if (e.key === 'Enter' && e.shiftKey) {
+      // 抖音段内换行会变空格，这里直接把 Shift+Enter 也变成新段落
+      e.preventDefault();
+      document.execCommand('insertParagraph', false, null);
+      afterArticleEdit();
+    }
+  }
+
+  function artUpdateToolbar() {
+    try {
+      const ed = document.getElementById('articleBody');
+      const sel = window.getSelection();
+      if (!ed || !sel || sel.rangeCount === 0 || !ed.contains(sel.anchorNode)) return;
+      const bBtn = document.querySelector('#artToolbar button[title^="加粗"]');
+      const iBtn = document.querySelector('#artToolbar button[title^="斜体"]');
+      if (bBtn) bBtn.classList.toggle('active', document.queryCommandState('bold'));
+      if (iBtn) iBtn.classList.toggle('active', document.queryCommandState('italic'));
+      const selEl = document.getElementById('artBlock');
+      const block = String(document.queryCommandValue('formatBlock') || 'p').toLowerCase();
+      if (['h1', 'h2', 'h3', 'blockquote'].includes(block)) selEl.value = block;
+      else selEl.value = 'p';
+    } catch (e) {}
+  }
+
+  document.addEventListener('selectionchange', () => {
+    const ed = document.getElementById('articleBody');
+    if (!ed) return;
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0 && ed.contains(sel.anchorNode)) {
+      savedArticleRange = sel.getRangeAt(0).cloneRange();
+      artUpdateToolbar();
+    }
+  });
+
+  function onArticlePaste(e) {
+    const cd = e.clipboardData;
+    if (!cd) return;
+    e.preventDefault();
+    const html = cd.getData('text/html');
+    const text = cd.getData('text/plain');
+    let clean = '';
+    if (html) {
+      const isPre = /<pre[\s>]/i.test(html);
+      const looksLikeMarkup = /<(p|h[1-6]|ul|ol|li|blockquote|div)[\s>]/i.test(html);
+      if (isPre && text) clean = markdownToArticleHtml(text);
+      else if (looksLikeMarkup) clean = sanitizeArticleHtml(html);
+    }
+    if (!clean && text) clean = markdownToArticleHtml(text);
+    if (clean) {
+      restoreArticleSelection();
+      document.execCommand('insertHTML', false, clean);
+      afterArticleEdit();
+    }
+  }
+
+  // ========================================================================
+  // 长文排版：复制到剪贴板（富文本 HTML + 纯文本双写）
+  // ========================================================================
+  let toastTimer = null;
+  function toast(msg, isErr) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.toggle('err', !!isErr);
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+  }
+
+  function legacyCopyHtml(html) {
+    const holder = document.createElement('div');
+    holder.style.cssText = 'position:fixed;left:-9999px;top:0;width:408px;background:#fff;';
+    holder.innerHTML = html;
+    document.body.appendChild(holder);
+    const range = document.createRange();
+    range.selectNodeContents(holder);
+    const sel = window.getSelection();
+    const oldRange = (sel && sel.rangeCount > 0) ? sel.getRangeAt(0).cloneRange() : null;
+    sel.removeAllRanges();
+    sel.addRange(range);
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    sel.removeAllRanges();
+    if (oldRange) { try { sel.addRange(oldRange); } catch (e) {} }
+    holder.remove();
+    return ok;
+  }
+
+  async function copyArticleRich() {
+    const a = getActiveArticle();
+    if (!a) return;
+    const clean = sanitizeArticleHtml(document.getElementById('articleBody').innerHTML);
+    const plain = articleHtmlToPlain(clean);
+    if (!plain.trim()) { toast('正文是空的，先写内容再复制', true); return; }
+    let ok = false;
+    try {
+      if (navigator.clipboard && window.ClipboardItem) {
+        await navigator.clipboard.write([new ClipboardItem({
+          'text/html': new Blob([clean], { type: 'text/html' }),
+          'text/plain': new Blob([plain], { type: 'text/plain' })
+        })]);
+        ok = true;
+      }
+    } catch (e) { ok = false; }
+    if (!ok) ok = legacyCopyHtml(clean);
+    toast(ok ? '已复制正文排版，去抖音文章正文 Ctrl+V 粘贴' : '复制失败，请手动全选复制', !ok);
+  }
+
+  async function copyArticlePlain() {
+    const a = getActiveArticle();
+    if (!a) return;
+    const plain = articleHtmlToPlain(document.getElementById('articleBody').innerHTML);
+    if (!plain.trim()) { toast('正文是空的', true); return; }
+    let ok = false;
+    try { await navigator.clipboard.writeText(plain); ok = true; } catch (e) { ok = false; }
+    if (!ok) {
+      const ta = document.createElement('textarea');
+      ta.value = plain;
+      ta.style.cssText = 'position:fixed;left:-9999px;top:0;';
+      document.body.appendChild(ta);
+      ta.select();
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      ta.remove();
+    }
+    toast(ok ? '已复制正文纯文本' : '复制失败', !ok);
+  }
+
+  async function copyField(id, label) {
+    const val = (document.getElementById(id).value || '').trim();
+    if (!val) { toast(label + '是空的', true); return; }
+    let ok = false;
+    try { await navigator.clipboard.writeText(val); ok = true; } catch (e) { ok = false; }
+    if (!ok) {
+      const ta = document.createElement('textarea');
+      ta.value = val;
+      ta.style.cssText = 'position:fixed;left:-9999px;top:0;';
+      document.body.appendChild(ta);
+      ta.select();
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      ta.remove();
+    }
+    toast(ok ? `已复制${label}` : '复制失败', !ok);
+  }
+
+  // ========================================================================
+  // 导入 Markdown / 纯文本
+  // ========================================================================
+  function openImportModal() {
+    document.getElementById('importModal').classList.add('show');
+    document.getElementById('importText').focus();
+  }
+  function closeImportModal() {
+    document.getElementById('importModal').classList.remove('show');
+  }
+  function applyImport() {
+    const txt = document.getElementById('importText').value || '';
+    if (!txt.trim()) { toast('先粘贴要导入的文字', true); return; }
+    const html = markdownToArticleHtml(txt);
+    document.getElementById('articleBody').innerHTML = html;
+    savedArticleRange = null;
+    afterArticleEdit();
+    closeImportModal();
+    toast('已转换并填入正文，检查中间预览后复制到抖音');
+  }
+
+  function clearArticleBody() {
+    if (!confirm('确认清空当前长文的正文？')) return;
+    document.getElementById('articleBody').innerHTML = '';
+    savedArticleRange = null;
+    afterArticleEdit();
+    toast('正文已清空');
+  }
+
+  // 点击遮罩关闭导入弹窗
+  document.getElementById('importModal').addEventListener('click', e => {
+    if (e.target === document.getElementById('importModal')) closeImportModal();
+  });
+
+  // ========== 长文初始化 ==========
+  loadArticles();
+  syncArticleEditorFromData();
+  renderArticleList();
+  updateArticlePreview();
+  try {
+    const lastMode = localStorage.getItem('douyin-active-mode');
+    if (lastMode === 'article') switchMode('article');
+  } catch (e) {}
+</script>
+
+</body>
+</html>
